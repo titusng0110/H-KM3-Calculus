@@ -8,7 +8,7 @@ Every entity in the H-KM3 universe belongs to one of ten foundational sorts:
 
 * **Agent**: The inductive agential sort representing distinct legal persons:
   `Agent ::= Alice | Bob | Client | Provider | custom(id : String)`.
-* **OptionAgent**: The optional agential attribution sort:
+* **OptionAgent**: The optional agential attribution sort distinguishing delegable conduct from personal covenants (*intuitu personae*):
   `OptionAgent ::= None | Some(agent : Agent)`.
 * **M3**: McCarthy's 3-valued definedness truth lattice `{T, F, U}` (the sole truth lattice of the normative system):
   * `T` = Verified / Compliant / Active
@@ -24,8 +24,8 @@ Every entity in the H-KM3 universe belongs to one of ten foundational sorts:
 * **Jurisdiction**: An autonomous, immutable formal normative order pairing a unique system identifier, a base jurisdiction priority rank, and an active rule list.
 * **Bool**: The standard meta-theoretic binary sort `{true, false}` governing syntactic identity, decidable relations, and rule conflict detection (`Conflicts`).
 
-> **Architectural Note on Stratification & Well-Formedness:**
-> Priority comparisons are governed by a well-founded lexicographic preemption order: jurisdiction rank strictly dominates local rule rank, yielding an unambiguous total ordering over conflicting rules. Furthermore, normative dependencies between institutional rules are strictly acyclic. These foundational guarantees ensure that recursive detachment terminates deterministically without circularity.
+> **Architectural Note on Stratification & Execution Guarantees:**
+> Priority comparisons are governed by a well-founded lexicographic preemption order: jurisdiction rank strictly dominates local rule rank, yielding an unambiguous total ordering over conflicting rules (*Lex Superior* and *Lex Specialis*). Furthermore, normative dependencies between institutional rules are strictly acyclic across both prerequisites and defeat chains. These foundational guarantees ensure that recursive detachment terminates deterministically without circularity, infinite loops, or arbitrary operational fuel bounds.
 
 ---
 
@@ -34,18 +34,18 @@ Every entity in the H-KM3 universe belongs to one of ten foundational sorts:
 #### Priority Ordering & Rule Projections
 * `RulesOf : (jur : Jurisdiction) → List(Rule)`
 * `JurisdictionPriorityOf : (jur : Jurisdiction) → Priority`
-* `RulePriorityOf : (rule : Rule) → Priority`
-* `HasPrecedenceOver : (r₁ : Rule, r₂ : Rule, jur : Jurisdiction) → Prop` *(Strict Preemption Order)*
+* `HasPrecedenceOver : (r₁ : Rule, r₂ : Rule, jur : Jurisdiction) → Bool` *(Strict Preemption Order)*
 * **Rule Property Access Invariant**: All rule-level properties are accessed strictly via direct dot-projections on the `Rule` record (`r.id`, `r.priority`, `r.elements`, `r.modality`, `r.action`, `r.obligor`, `r.obligee`, `r.consequence`).
 
 #### Action Algebra, Duality & Equational Projections
 * `atomPos : (name : String, actor : OptionAgent) → Action`
 * `atomNeg : (name : String, actor : OptionAgent) → Action`
-* `joint : (action1 : Action, action2 : Action) → Action`     *(Concurrent Conduct: α ⊗ β)*
-* `elective : (action1 : Action, action2 : Action) → Action`  *(Alternative Conduct: α ⊕ β)*
-* `~ : (action : Action) → Action`                            *(Jural Dual Involution Operator)*
-* `ACNF : (action : Action) → Action`                         *(Action Canonical Normal Form Projection)*
-* `≡_Σ : (action1 : Action, action2 : Action) → Prop`         *(Semantic Action Equivalence Predicate)*
+* `joint : (action1 : Action, action2 : Action) → Action` *(Concurrent Conduct: α ⊗ β)*
+* `elective : (action1 : Action, action2 : Action) → Action` *(Alternative Conduct: α ⊕ β)*
+* `~ : (action : Action) → Action` *(Jural Dual Involution Operator)*
+* `ACNF : (action : Action) → Action` *(Action Canonical Normal Form Projection)*
+* `≡_Σ : (action1 : Action, action2 : Action) → Prop` *(Semantic Action Equivalence Predicate)*
+* `semanticActionEqBool : (action1 : Action, action2 : Action) → Bool` *(Decidable Action Equivalence Check)*
 
 #### Element Constructors & Satisfaction Evaluators
 * `RequireFact : (signal : M3, expected : M3) → Element`
@@ -55,17 +55,14 @@ Every entity in the H-KM3 universe belongs to one of ten foundational sorts:
 * `ElementsSatisfied : (rule : Rule, jur : Jurisdiction) → M3`
 
 #### M3 Logic Functions, Defeat & Connectives
-* `cond : (condition : M3, if_true : M3, if_false : M3) → M3`  *(McCarthy Sequential Conditional)*
-* `not_M3 : (p : M3) → M3`                                     *(Universal Involutive Monotonic Negation)*
-* `and_K : (p : M3, q : M3) → M3`                              *(Strong Kleene Symmetric Conjunction)*
-* `or_K : (p : M3, q : M3) → M3`                               *(Strong Kleene Symmetric Disjunction)*
-* `and_K_all : (elements : List(M3)) → M3`                     *(Quantified Kleene Conjunction)*
-* `or_K_all : (elements : List(M3)) → M3`                      *(Quantified Kleene Disjunction)*
-* `and_M : (p : M3, q : M3) → M3`                              *(McCarthy Left-Sequential Conjunction)*
-* `or_M : (p : M3, q : M3) → M3`                               *(McCarthy Left-Sequential Disjunction)*
-* `legalGuardUndefeated : (p : M3, q : M3) → M3`
-* `Conflicts : (r₁ : Rule, r₂ : Rule) → Bool`                  *(Pairwise Rule Incompatibility Predicate)*
-* `IsDefeated : (rule : Rule, jur : Jurisdiction) → M3`        *(Circumscriptive Rule Defeater Predicate)*
+* `cond : (condition : M3, if_true : M3, if_false : M3) → M3` *(McCarthy Sequential Conditional)*
+* `not_M3 : (p : M3) → M3` *(Universal Involutive Monotonic Negation)*
+* `and_K : (p : M3, q : M3) → M3` *(Strong Kleene Symmetric Conjunction)*
+* `or_K : (p : M3, q : M3) → M3` *(Strong Kleene Symmetric Disjunction)*
+* `and_K_all : (elements : List(M3)) → M3` *(Quantified Kleene Conjunction)*
+* `or_K_all : (elements : List(M3)) → M3` *(Quantified Kleene Disjunction)*
+* `Conflicts : (r₁ : Rule, r₂ : Rule) → Bool` *(Pairwise Rule Incompatibility Predicate)*
+* `IsDefeated : (rule : Rule, jur : Jurisdiction) → M3` *(Circumscriptive Rule Defeater Predicate)*
 * `EffectiveCondition : (rule : Rule, jur : Jurisdiction) → M3` *(Defeasible Dynamic Antecedent Operator)*
 
 #### First-Order Jural Relations (Conduct)
@@ -80,11 +77,18 @@ Every entity in the H-KM3 universe belongs to one of ten foundational sorts:
 * `Immunity : (action : Action, obligee : Agent, obligor : Agent, jur : Jurisdiction) → M3`
 * `Disability : (action : Action, obligor : Agent, obligee : Agent, jur : Jurisdiction) → M3`
 
+#### Static Validation & Meta-Predicates (Tier-2 API)
+* `ConsistentJurisdiction : (jur : Jurisdiction) → Prop` *(Axiom D Consistency)*
+* `Jurisdiction_WF : (jur : Jurisdiction) → Prop` *(Theoretical Well-Formedness)*
+* `ValidationError : Inductive Type` *(Diagnostic Error Constructors)*
+* `validateJurisdiction : (jur : Jurisdiction) → Except(ValidationError, Unit)` *(Executable Static Analyzer)*
+* `JurisdictionIsWellFormed : (jur : Jurisdiction) → Bool` *(Decidable Boolean Guard)*
+
 ---
 
 ## 2. Structural Definitions of `Element`, `Rule`, and `Jurisdiction`
 
-To guarantee termination without semantic circularity, empirical boundary signals, institutional competence, and normative conduct prerequisites are stratified into distinct inductive constructors. Conduct is not evaluated via unstratified term subsumption; boundary signals are admitted as ground inputs in `M3`.
+To guarantee termination without semantic circularity, empirical boundary signals, institutional competence, and normative conduct prerequisites are stratified into distinct inductive constructors. Boundary signals enter the system as ground inputs in `M3`.
 
 ### 2.1. The Legal Element Inductive Sort (`Element`)
 Rule prerequisites are first-order terms querying empirical boundary signals in `M3`, institutional powers, or primary duties:
@@ -99,28 +103,22 @@ inductive Element where
 The verification of an individual element over a normative jurisdiction `jur` preserves definedness (`U`) when an empirical signal or sub-query is pending:
 ```text
 CheckElement(RequireFact(signal, expected), jur) ≡
-    if signal == M3.U then M3.U
-    else if signal == expected then M3.T
-    else M3.F
+  cond(signal == expected, M3.T, cond(signal == M3.U, M3.U, M3.F))
 
 CheckElement(RequirePower(act, obl, oblg, expected), jur) ≡
-    let actual = Power(act, obl, oblg, jur)
-    if actual == M3.U then M3.U
-    else if actual == expected then M3.T
-    else M3.F
+  let actual = Power(act, obl, oblg, jur)
+  cond(actual == expected, M3.T, cond(actual == M3.U, M3.U, M3.F))
 
 CheckElement(RequireDuty(act, obl, oblg, expected), jur) ≡
-    let actual = Duty(act, obl, oblg, jur)
-    if actual == M3.U then M3.U
-    else if actual == expected then M3.T
-    else M3.F
+  let actual = Duty(act, obl, oblg, jur)
+  cond(actual == expected, M3.T, cond(actual == M3.U, M3.U, M3.F))
 ```
 
 #### Evaluation of the Element Checklist (`ElementsSatisfied`):
 A rule's prerequisite checklist evaluates via quantified Strong Kleene conjunction over its element list:
 ```text
 ElementsSatisfied(r : Rule, jur : Jurisdiction) : M3 ≡
-    and_K_all [ CheckElement(e, jur) | e ∈ r.elements ]
+  and_K_all [ CheckElement(e, jur) | e ∈ r.elements ]
 ```
 *(Where an unconditional rule with `r.elements = []` yields `and_K_all([]) = M3.T`).*
 
@@ -164,13 +162,13 @@ structure Jurisdiction where
 
 ### 2.4. Priority Stratification and Well-Formed Jurisdictions (`jur ∈ Jurisdiction_WF`)
 
-Rather than exposing internal lexicographic tuples, H-KM3 relies on a standard preemption ordering:
+Rather than exposing internal lexicographic mechanics, H-KM3 relies on an intuitive preemption ordering:
 
-* **Jurisdictional Stratification (`HasPrecedenceOver`)**: A rule `r₁` has strictly higher precedence than `r₂` (`HasPrecedenceOver(r₁, r₂, jur)`) if its jurisdiction has a higher priority rank (*Lex Superior*), or, within the same jurisdiction, if `r₁.priority > r₂.priority` (*Lex Specialis*):
+* **Jurisdictional Stratification (`HasPrecedenceOver`)**: A rule `r₁` in `jur₁` strictly preempts `r₂` in `jur₂` (`HasPrecedenceOver(r₁, r₂, jur)`) if its jurisdiction has a higher priority rank (*Lex Superior*), or, within the same jurisdiction, if `r₁.priority > r₂.priority` (*Lex Specialis*):
   ```text
   HasPrecedenceOver(r₁, r₂, jur) ⟺
-      (jur₁.priority > jur₂.priority) ∨
-      (jur₁.priority = jur₂.priority ∧ r₁.priority > r₂.priority)
+    (jur₁.priority > jur₂.priority) ∨
+    (jur₁.priority = jur₂.priority ∧ r₁.priority > r₂.priority)
   ```
 
 * **Well-Formedness Guarantees**: A jurisdiction `jur` is well-formed (`jur ∈ Jurisdiction_WF`) iff:
@@ -184,22 +182,22 @@ Rather than exposing internal lexicographic tuples, H-KM3 relies on a standard p
   2. **Conflict Decidability**:
      ```text
      ∀ r₁, r₂ ∈ jur.rules:
-         (r₁ ≠ r₂ ∧ Conflicts(r₁, r₂) = True)
-         ⟹ (HasPrecedenceOver(r₁, r₂, jur) ∨ HasPrecedenceOver(r₂, r₁, jur))
+       (r₁ ≠ r₂ ∧ Conflicts(r₁, r₂) = true)
+       ⟹ (HasPrecedenceOver(r₁, r₂, jur) ∨ HasPrecedenceOver(r₂, r₁, jur))
      ```
      *(Conflicting rules always possess strictly distinct relative precedence, eliminating antinomic ties).*
 
   3. **Acyclic Extended Normative Dependencies**:
      Let G* = (V, E) be the extended directed dependency graph where V = `jur.rules`, and a directed edge `(r₁ → r₂)` exists iff:
      * **Prerequisite Edge**: An element in `r₁.elements` queries a duty (`RequireDuty`) or power (`RequirePower`) commanded by `r₂`; **OR**
-     * **Defeat Edge**: `Conflicts(r₁, r₂) = True` and `HasPrecedenceOver(r₂, r₁, jur)` (evaluating `IsDefeated(r₁, jur)` depends on the standing of its higher-priority adversary `r₂`).
+     * **Defeat Edge**: `Conflicts(r₁, r₂) = true` and `HasPrecedenceOver(r₂, r₁, jur)` (evaluating `IsDefeated(r₁, jur)` depends on the standing of its higher-priority adversary `r₂`).
 
      A jurisdiction satisfies Invariant 3 iff:
      ```text
      No directed cycle exists in G* (the transitive closure of G* is strictly irreflexive).
      ```
 
-These guarantees ensure that recursive element detachment is well-founded, eliminating both direct circular definitions and defeat-prerequisite deadlocks, ensuring deterministic normative detachment.
+These guarantees ensure that recursive element detachment is well-founded, eliminating direct circular definitions, cross-contract recursions, and defeat-prerequisite deadlocks.
 
 ---
 
@@ -209,14 +207,14 @@ Conduct terms belong to the inductive term algebra `Action`, parameterized by an
 
 ```text
 inductive OptionAgent where
-  | None : OptionAgent
-  | Some : Agent → OptionAgent
+  | None : OptionAgent         -- Delegable conduct / assignable performance
+  | Some : Agent → OptionAgent -- Personal covenant / intuitu personae
 
 inductive Action where
-  | atomPos  : String → OptionAgent → Action   -- Affirmative conduct / Institutional act
-  | atomNeg  : String → OptionAgent → Action   -- Forbearance / Institutional refraining
-  | joint    : Action → Action → Action        -- Concurrent composite acts: α ⊗ β
-  | elective : Action → Action → Action        -- Alternative elective acts: α ⊕ β
+  | atomPos  : String → OptionAgent → Action -- Affirmative conduct / Institutional act
+  | atomNeg  : String → OptionAgent → Action -- Forbearance / Institutional refraining
+  | joint    : Action → Action → Action       -- Concurrent composite acts: α ⊗ β
+  | elective : Action → Action → Action       -- Alternative elective acts: α ⊕ β
 ```
 
 ### Jural Dual Operator (Involution: ~)
@@ -268,6 +266,17 @@ Two action terms `α, β ∈ Action` are semantically equivalent iff their uniqu
 ## 4. The Eight Hohfeldian Jural Relations
 
 All legal relations are directed functions parameterized by an actor, a counterparty, and a normative `Jurisdiction`.
+
+```text
+       FIRST-ORDER (CONDUCT)                 SECOND-ORDER (COMPETENCE)
+
+     Duty ◄─────────────► Claim             Power ◄─────────────► Liability
+      ▲                     ▲                 ▲                     ▲
+      │ Jural               │ Jural           │ Jural               │ Jural
+      │ Opposites           │ Opposites       │ Opposites           │ Opposites
+      ▼                     ▼                 ▼                     ▼
+  Privilege ◄───────────► NoRight          Immunity ◄───────────► Disability
+```
 
 ### First-Order Layer: Conduct (Actions)
 
@@ -323,14 +332,14 @@ Both `Duty` and `Power` derive compositionally by scoping applicable rules and t
 For a target modality `m ∈ {Modality.Duty, Modality.Power}`, action `α`, obligor `A`, obligee `B`, and jurisdiction `jur`:
 ```text
 ApplicableRules(m : Modality, α : Action, A : Agent, B : Agent, jur : Jurisdiction) ≡
-    [ r ∈ jur.rules | r.modality == m ∧ r.obligor == A ∧ r.obligee == B ∧ ACNF(r.action) == ACNF(α) ]
+  [ r ∈ jur.rules | r.modality == m ∧ r.obligor == A ∧ r.obligee == B ∧ ACNF(r.action) == ACNF(α) ]
 ```
 
 ### 2. Active Rule Selection & Priority Supremum
 The set of active rules contains those whose element checklists are verified and whose higher-precedence defeaters are falsified:
 ```text
 ActiveRules(m, α, A, B, jur) ≡
-    [ r ∈ ApplicableRules(m, α, A, B, jur) | ElementsSatisfied(r, jur) == M3.T ∧ IsDefeated(r, jur) == M3.F ]
+  [ r ∈ ApplicableRules(m, α, A, B, jur) | ElementsSatisfied(r, jur) == M3.T ∧ IsDefeated(r, jur) == M3.F ]
 ```
 When `ActiveRules` is non-empty, the uniquely detached rule is its maximum under relative priority:
 ```text
@@ -340,162 +349,124 @@ r_top ≡ argmax_{r ∈ ActiveRules(m, α, A, B, jur)} (r.priority)
 ### 3. Inductive Duty Evaluation
 ```text
 Duty(α, A, B, jur) ≡
-    match α with
-    | Action.joint(X, Y) =>
-        and_K(Duty(X, A, B, jur), Duty(Y, A, B, jur))
-    | _ =>
-        let R = ApplicableRules(Modality.Duty, α, A, B, jur)
-        let R_active = ActiveRules(Modality.Duty, α, A, B, jur)
-        if R_active ≠ [] then
-            (argmax_{r ∈ R_active} r.priority).consequence
-        else if ∃ r ∈ R, (ElementsSatisfied(r, jur) == M3.U ∧ IsDefeated(r, jur) ≠ M3.T) then
-            M3.U  -- Condition precedent pending / Skeptical suspension
-        else
-            M3.U  -- Dormant / unsatisfied
+  match α with
+  | Action.joint(X, Y) =>
+      and_K(Duty(X, A, B, jur), Duty(Y, A, B, jur))
+  | _ =>
+      let R = ApplicableRules(Modality.Duty, α, A, B, jur)
+      let R_active = ActiveRules(Modality.Duty, α, A, B, jur)
+      if R_active ≠ [] then
+        (argmax_{r ∈ R_active} r.priority).consequence
+      else if ∃ r ∈ R, (ElementsSatisfied(r, jur) == M3.U ∧ IsDefeated(r, jur) ≠ M3.T) then
+        M3.U -- Condition precedent pending / Skeptical suspension
+      else
+        M3.U -- Dormant / unsatisfied
 ```
 
 ### 4. Inductive Power Evaluation
 ```text
 Power(α, A, B, jur) ≡
-    match α with
-    | Action.joint(X, Y) =>
-        and_K(Power(X, A, B, jur), Power(Y, A, B, jur))
-    | _ =>
-        let R = ApplicableRules(Modality.Power, α, A, B, jur)
-        let R_active = ActiveRules(Modality.Power, α, A, B, jur)
-        if R_active ≠ [] then
-            (argmax_{r ∈ R_active} r.priority).consequence
-        else if ∃ r ∈ R, (ElementsSatisfied(r, jur) == M3.U ∧ IsDefeated(r, jur) ≠ M3.T) then
-            M3.U  -- Condition precedent pending / Skeptical suspension
-        else
-            M3.U  -- Dormant / unsatisfied
+  match α with
+  | Action.joint(X, Y) =>
+      and_K(Power(X, A, B, jur), Power(Y, A, B, jur))
+  | _ =>
+      let R = ApplicableRules(Modality.Power, α, A, B, jur)
+      let R_active = ActiveRules(Modality.Power, α, A, B, jur)
+      if R_active ≠ [] then
+        (argmax_{r ∈ R_active} r.priority).consequence
+      else if ∃ r ∈ R, (ElementsSatisfied(r, jur) == M3.U ∧ IsDefeated(r, jur) ≠ M3.T) then
+        M3.U -- Condition precedent pending / Skeptical suspension
+      else
+        M3.U -- Dormant / unsatisfied
 ```
 
 ---
 
-## 5. Foundational Axioms and Fundamental Metatheorems
+## 5. Foundational Axiom and Fundamental Metatheorems
 
-The mathematical foundation of the H-KM3 logic relational type system is defined by exactly **three foundational axioms**. All other relational laws, paradox dissolutions, Hohfeldian dualities, and consistency results are **constructively proven theorems**.
+The mathematical foundation of the H-KM3 relational type system is anchored by **exactly one non-logical algebraic axiom** governing conduct terms.
+
+All other relational properties—including concurrent conduct homomorphisms, Hohfeldian dualities, paradox dissolutions, conflict isolation laws, and consistency guarantees—are **constructively proven theorems** (or direct corollaries of jurisdiction well-formedness invariants).
 
 ---
 
-### 5.1. The Three Foundational System Axioms
+### 5.1. The Solitary Foundational System Axiom
 
-#### Axiom 1: Non-Self-Duality Axiom (`acnf_not_self_dual`)
-An action and its jural dual (~α) can never possess identical canonical normal forms. Conduct and its jural prohibition are mutually exclusive in the action algebra:
+#### Axiom 1: Non-Self-Duality of Conduct (`acnf_not_self_dual`)
+An action and its jural dual (`~α`) can never possess identical canonical normal forms. Conduct and its jural prohibition are mutually exclusive in the action algebra `Σ`:
 ```text
 axiom acnf_not_self_dual (α : Action) :
-    ACNF α ≠ ACNF (~α)
+  ACNF α ≠ ACNF (~α)
+```
+*(Every other algebraic rule in H-KM3 is derived constructively without postulating further axioms).*
+
+---
+
+### 5.2. Theorem Group 1: Conjunction Product Homomorphisms
+
+Concurrent conduct distributes homomorphically over deontic and competence modalities under Strong Kleene conjunction. In the Lean 4 reference implementation, both statements are constructive definitional theorems proven by reflexivity (`rfl`).
+
+#### Theorem 1A: Duty Conjunction Product Homomorphism (`theorem_duty_conjunction_product`)
+```text
+theorem theorem_duty_conjunction_product (X Y : Action) (A B : Agent) (jur : Jurisdiction) :
+  Duty (Action.joint X Y) A B jur = and_K (Duty X A B jur) (Duty Y A B jur)
 ```
 
-#### Axiom 2: Conjunction Product Homomorphism for Duty (`theorem2_duty_conjunction_product`)
-Duty distributes homomorphically over concurrent composite conduct under Strong Kleene conjunction:
+#### Theorem 1B: Power Conjunction Product Homomorphism (`theorem_power_conjunction_product`)
 ```text
-axiom theorem2_duty_conjunction_product (X Y : Action) (A B : Agent) (jur : Jurisdiction) :
-    Duty (Action.joint X Y) A B jur = and_K (Duty X A B jur) (Duty Y A B jur)
-```
-
-#### Axiom 3: Conjunction Product Homomorphism for Power (`theorem2_power_conjunction_product`)
-Institutional legal power distributes homomorphically over concurrent composite conduct under Strong Kleene conjunction:
-```text
-axiom theorem2_power_conjunction_product (X Y : Action) (A B : Agent) (jur : Jurisdiction) :
-    Power (Action.joint X Y) A B jur = and_K (Power X A B jur) (Power Y A B jur)
+theorem theorem_power_conjunction_product (X Y : Action) (A B : Agent) (jur : Jurisdiction) :
+  Power (Action.joint X Y) A B jur = and_K (Power X A B jur) (Power Y A B jur)
 ```
 
 ---
 
-### 5.2. Fundamental Theorems: Hohfeldian Closure & Opposites
+### 5.3. Theorem Group 2: Complete Hohfeldian Structural Identities
 
-The classic Hohfeldian tables of correlatives and opposites derive directly as definitional and constructive theorems.
+The classic Hohfeldian tables of correlatives and opposites derive directly as constructive structural identities across both relational layers.
 
-#### Theorem: First-Order Jural Opposites (`axiom1_first_order_opposites`)
-Privilege is identically the negation of duty to perform the dual action:
-```text
-theorem axiom1_first_order_opposites (α : Action) (A B : Agent) (jur : Jurisdiction) :
-    Privilege α A B jur = not_M3 (Duty (~α) A B jur)
-```
-
-#### Theorem: Second-Order Jural Opposites (`axiom2_second_order_opposites`)
-Immunity is identically the negation of counterparty power:
-```text
-theorem axiom2_second_order_opposites (α : Action) (B A : Agent) (jur : Jurisdiction) :
-    Immunity α B A jur = not_M3 (Power α A B jur)
-```
-
-#### Theorem: Full Hohfeldian Correlative Equivalences
-Correlatives across first- and second-order modalities are exact structural identities:
+#### Theorem 2A: First-Order Correlative Identity (Claim-Duty)
 ```text
 theorem hohfeld_claim_duty_correlative (α : Action) (B A : Agent) (jur : Jurisdiction) :
-    Claim α B A jur = Duty α A B jur
+  Claim α B A jur = Duty α A B jur
+```
 
-theorem hohfeld_liability_power_correlative (α : Action) (B A : Agent) (jur : Jurisdiction) :
-    Liability α B A jur = Power α A B jur
+#### Theorem 2B: First-Order Jural Opposites (Privilege and No-Right)
+Privilege is the negation of a duty to refrain, and No-Right is the exact correlative of Privilege:
+```text
+theorem hohfeld_privilege_duty_opposite (α : Action) (A B : Agent) (jur : Jurisdiction) :
+  Privilege α A B jur = not_M3 (Duty (~α) A B jur)
 
 theorem hohfeld_noright_privilege_correlative (α : Action) (B A : Agent) (jur : Jurisdiction) :
-    NoRight α B A jur = Privilege α A B jur
+  NoRight α B A jur = Privilege α A B jur
+
+theorem hohfeld_noright_claim_opposite (α : Action) (B A : Agent) (jur : Jurisdiction) :
+  NoRight α B A jur = not_M3 (Claim (~α) B A jur)
+```
+
+#### Theorem 2C: Second-Order Correlative Identity (Liability-Power)
+```text
+theorem hohfeld_liability_power_correlative (α : Action) (B A : Agent) (jur : Jurisdiction) :
+  Liability α B A jur = Power α A B jur
+```
+
+#### Theorem 2D: Second-Order Jural Opposites (Immunity and Disability)
+Immunity is the absence of counterparty legal power, and Disability is the exact correlative of Immunity:
+```text
+theorem hohfeld_immunity_power_opposite (α : Action) (B A : Agent) (jur : Jurisdiction) :
+  Immunity α B A jur = not_M3 (Power α A B jur)
 
 theorem hohfeld_disability_immunity_correlative (α : Action) (A B : Agent) (jur : Jurisdiction) :
-    Disability α A B jur = Immunity α B A jur
+  Disability α A B jur = Immunity α B A jur
+
+theorem hohfeld_disability_liability_opposite (α : Action) (A B : Agent) (jur : Jurisdiction) :
+  Disability α A B jur = not_M3 (Liability α B A jur)
 ```
 
 ---
 
-### 5.3. Fundamental Theorems: Preemption, Isolation & Non-Self-Defeat
+### 5.4. Theorem Group 3: Axiom D Deontic and Competence Soundness
 
-#### Conflict Scoping Predicate (`Conflicts`):
-```text
-def Conflicts (r₁ r₂ : Rule) : Bool :=
-  (r₁.modality == r₂.modality) &&
-  (r₁.obligor == r₂.obligor) &&
-  (r₁.obligee == r₂.obligee) &&
-  ((ACNF r₁.action == ACNF (~r₂.action)) ||
-   (ACNF r₁.action == ACNF r₂.action && r₁.consequence != r₂.consequence))
-```
-
-#### Theorem: Strict Priority Asymmetry (`priority_asymmetry`)
-Relative rule precedence is strictly asymmetric:
-```text
-theorem priority_asymmetry (p1 p2 : Priority) :
-    (Priority.gt p1 p2 = true ∧ Priority.gt p2 p1 = true) ↔ False
-```
-
-#### Theorem: Conflict-Injective Priority (`axiom3_conflict_injective`)
-Conflicting rules within a well-formed jurisdiction always possess strictly distinct effective precedence:
-```text
-theorem axiom3_conflict_injective (jur : Jurisdiction) (hwf : Jurisdiction_WF jur) :
-    ∀ r₁ r₂, r₁ ∈ jur.rules → r₂ ∈ jur.rules →
-      (r₁ ≠ r₂ ∧ Conflicts r₁ r₂ = true) →
-      EffectivePriorityOf r₁ jur ≠ EffectivePriorityOf r₂ jur
-```
-
-#### Theorem: Modality Isolation (`isolation_modality`)
-Primary duties and secondary powers never conflict:
-```text
-theorem isolation_modality (r₁ r₂ : Rule) (h : r₁.modality ≠ r₂.modality) :
-    Conflicts r₁ r₂ = false
-```
-
-#### Theorem: Remedial Action Independence (`isolation_action`)
-Secondary remedial rules and distinct actions never defeat primary conduct terms:
-```text
-theorem isolation_action (r₁ r₂ : Rule)
-    (h1 : ACNF r₁.action ≠ ACNF r₂.action)
-    (h2 : ACNF r₁.action ≠ ACNF (~r₂.action)) :
-    Conflicts r₁ r₂ = false
-```
-
-#### Theorem: Non-Self-Defeat (`non_self_defeat`)
-By Axiom 1 (`acnf_not_self_dual`), no rule can ever conflict with or defeat itself:
-```text
-theorem non_self_defeat (r : Rule) :
-    Conflicts r r = false
-```
-
----
-
-### 5.4. Fundamental Theorems: Axiom D Deontic Soundness
-
-A jurisdiction `jur` is consistent iff it is well-formed, free of simultaneous duties over dual actions, and free of simultaneous assertion and revocation of power:
+A jurisdiction `jur` is consistent (`ConsistentJurisdiction jur`) iff it is well-formed, free of simultaneous duties over dual actions, and free of simultaneous assertion and revocation of power:
 ```text
 def ConsistentJurisdiction (jur : Jurisdiction) : Prop :=
   Jurisdiction_WF jur ∧
@@ -503,80 +474,133 @@ def ConsistentJurisdiction (jur : Jurisdiction) : Prop :=
   (∀ α A B, ¬ (Power α A B jur = M3.T ∧ Power α A B jur = M3.F))
 ```
 
-#### Theorem 1A: First-Order Axiom D Duty Soundness (`theorem1_axiom_d_duty`)
+#### Theorem 3A: First-Order Axiom D Duty Soundness (`theorem_axiom_d_duty`)
 In any consistent jurisdiction, it is impossible for affirmative conduct and its dual forbearance to be concurrently mandatory:
 ```text
-theorem theorem1_axiom_d_duty (jur : Jurisdiction) (h : ConsistentJurisdiction jur) (α : Action) (A B : Agent) :
-    and_K (if Duty α A B jur == M3.T then M3.T else M3.F)
-          (if Duty (~α) A B jur == M3.T then M3.T else M3.F) = M3.F
+theorem theorem_axiom_d_duty (jur : Jurisdiction) (h : ConsistentJurisdiction jur) (α : Action) (A B : Agent) :
+  and_K (if Duty α A B jur == M3.T then M3.T else M3.F)
+        (if Duty (~α) A B jur == M3.T then M3.T else M3.F) = M3.F
 ```
 
-#### Theorem 1B: Second-Order Axiom D Power Soundness (`theorem1_axiom_d_power`)
+#### Theorem 3B: Second-Order Axiom D Power Soundness (`theorem_axiom_d_power`)
 Institutional competence can never simultaneously evaluate to active competence (`T`) and revocation (`F`):
 ```text
-theorem theorem1_axiom_d_power (jur : Jurisdiction) (h : ConsistentJurisdiction jur) (α : Action) (A B : Agent) :
-    and_K (if Power α A B jur == M3.T then M3.T else M3.F)
-          (if Power α A B jur == M3.F then M3.T else M3.F) = M3.F
+theorem theorem_axiom_d_power (jur : Jurisdiction) (h : ConsistentJurisdiction jur) (α : Action) (A B : Agent) :
+  and_K (if Power α A B jur == M3.T then M3.T else M3.F)
+        (if Power α A B jur == M3.F then M3.T else M3.F) = M3.F
+```
+
+#### Theorem 3C: Jural Incompatibility of Opposites
+Active claims exclude counterparty privileges over dual actions, and active powers exclude counterparty disabilities:
+```text
+theorem claim_privilege_incompatibility (α : Action) (A B : Agent) (jur : Jurisdiction) :
+  ¬ (Claim α B A jur = M3.T ∧ Privilege (~α) A B jur = M3.T)
+
+theorem power_disability_incompatibility (α : Action) (A B : Agent) (jur : Jurisdiction) :
+  ¬ (Power α A B jur = M3.T ∧ Disability α A B jur = M3.T)
 ```
 
 ---
 
-### 5.5. Fundamental Theorems: Deontic Paradox Dissolution & Distribution
+### 5.5. Theorem Group 4: Conflict Scoping, Modality Isolation & Non-Self-Defeat
 
-#### Theorem 3: The Ross Shield (Duty & Power Non-Distributivity over Electives)
-Constructively proven: Alternative performance (`α ⊕ β`) is a conduct term in `Σ`, not a logical disjunction of modalities. Having a duty or power over `X` does not imply a duty or power over `X ⊕ Y`:
+#### Theorem 4A: Strict Priority Asymmetry (`priority_asymmetry`)
+Relative rule precedence is strictly asymmetric:
 ```text
-theorem theorem3_ross_shield_duty :
-    ∃ (X Y : Action) (A B : Agent) (jur : Jurisdiction),
-      Duty (Action.elective X Y) A B jur ≠ or_K (Duty X A B jur) (Duty Y A B jur)
-
-theorem theorem3_ross_shield_power :
-    ∃ (X Y : Action) (A B : Agent) (jur : Jurisdiction),
-      Power (Action.elective X Y) A B jur ≠ or_K (Power X A B jur) (Power Y A B jur)
-```
-*(Dissolves Ross's Paradox mechanically: disjunction of deontic operators is non-distributive over elective actions).*
-
-#### Theorem 4A: Claim Distribution over Joint Actions (`theorem4A_claim_distribution`)
-```text
-theorem theorem4A_claim_distribution (X Y : Action) (B A : Agent) (jur : Jurisdiction) :
-    Claim (Action.joint X Y) B A jur = and_K (Claim X B A jur) (Claim Y B A jur)
+theorem priority_asymmetry (p1 p2 : Priority) :
+  (Priority.gt p1 p2 = true ∧ Priority.gt p2 p1 = true) ↔ False
 ```
 
-#### Theorem 4B: Privilege Distribution over Elective Actions (`theorem4B_privilege_distribution`)
+#### Theorem 4B: Modality Isolation (`isolation_modality`)
+Primary conduct duties and secondary competence powers never conflict:
+```text
+theorem isolation_modality (r₁ r₂ : Rule) (h : r₁.modality ≠ r₂.modality) :
+  Conflicts r₁ r₂ = false
+```
+
+#### Theorem 4C: Remedial Action Independence / Forrester Shield (`isolation_action`)
+Rules commanding distinct non-dual conduct terms never enter conflict:
+```text
+theorem isolation_action (r₁ r₂ : Rule)
+    (h1 : ACNF r₁.action ≠ ACNF r₂.action)
+    (h2 : ACNF r₁.action ≠ ACNF (~r₂.action)) :
+  Conflicts r₁ r₂ = false
+```
+
+#### Theorem 4D: Non-Self-Defeat (`non_self_defeat`)
+By Axiom 1 (`acnf_not_self_dual`), no rule can ever conflict with or defeat itself:
+```text
+theorem non_self_defeat (r : Rule) :
+  Conflicts r r = false
+```
+
+---
+
+### 5.6. Theorem Group 5: Deontic Paradox Dissolution (The Ross & Competence Shields)
+
+Alternative elective conduct (`α ⊕ β`) is a term in `Σ`, not a logical disjunction of modalities. Having a duty or power over `X` does not entail a duty or power over `X ⊕ Y`.
+
+#### Theorem 5A: The Ross Shield for Duty (`theorem_ross_shield_duty`)
+Constructively proven: A duty to mail a letter does not imply a duty to mail or burn it:
+```text
+theorem theorem_ross_shield_duty :
+  ∃ (X Y : Action) (A B : Agent) (jur : Jurisdiction),
+    Duty (Action.elective X Y) A B jur ≠ or_K (Duty X A B jur) (Duty Y A B jur)
+```
+
+#### Theorem 5B: The Competence Shield for Power (`theorem_ross_shield_power`)
+Constructively proven: Competence over an elective portfolio is independent of competence over its constituents:
+```text
+theorem theorem_ross_shield_power :
+  ∃ (X Y : Action) (A B : Agent) (jur : Jurisdiction),
+    Power (Action.elective X Y) A B jur ≠ or_K (Power X A B jur) (Power Y A B jur)
+```
+
+---
+
+### 5.7. Theorem Group 6: Compositional Jural Distributions over Action Algebra
+
+#### Theorem 6A: Claim Distribution over Concurrent Conduct
+```text
+theorem claim_joint_distribution (X Y : Action) (B A : Agent) (jur : Jurisdiction) :
+  Claim (Action.joint X Y) B A jur = and_K (Claim X B A jur) (Claim Y B A jur)
+```
+
+#### Theorem 6B: Privilege Distribution over Elective Conduct
 Privilege over elective conduct distributes as the dual conjunction of refraining from both options:
 ```text
-theorem theorem4B_privilege_distribution (X Y : Action) (A B : Agent) (jur : Jurisdiction) :
-    Privilege (Action.elective X Y) A B jur =
-      not_M3 (and_K (Duty (~X) A B jur) (Duty (~Y) A B jur))
+theorem privilege_elective_distribution (X Y : Action) (A B : Agent) (jur : Jurisdiction) :
+  Privilege (Action.elective X Y) A B jur =
+    not_M3 (and_K (Duty (~X) A B jur) (Duty (~Y) A B jur))
 ```
 
-#### Theorem 4C: Privilege Non-Distributivity over Joint Actions (`theorem4C_privilege_non_distributivity`)
-Constructively proven: Privilege over joint conduct does not distribute into the conjunction of individual privileges:
+#### Theorem 6C: Privilege Non-Distributivity over Concurrent Conduct
+Constructively proven: Liberty to perform individual acts does not entail liberty to perform them concurrently:
 ```text
-theorem theorem4C_privilege_non_distributivity :
-    ∃ (X Y : Action) (A B : Agent) (jur : Jurisdiction),
-      Privilege (Action.joint X Y) A B jur ≠ and_K (Privilege X A B jur) (Privilege Y A B jur)
+theorem privilege_joint_non_distributivity :
+  ∃ (X Y : Action) (A B : Agent) (jur : Jurisdiction),
+    Privilege (Action.joint X Y) A B jur ≠ and_K (Privilege X A B jur) (Privilege Y A B jur)
 ```
 
-#### Theorem 4D: No-Right Distribution over Joint Actions (`theorem4D_noright_distribution`)
+#### Theorem 6D: No-Right Distribution over Concurrent Conduct
 ```text
-theorem theorem4D_noright_distribution (X Y : Action) (B A : Agent) (jur : Jurisdiction) :
-    NoRight (Action.joint X Y) B A jur = not_M3 (Duty (Action.elective (~X) (~Y)) A B jur)
+theorem noright_joint_distribution (X Y : Action) (B A : Agent) (jur : Jurisdiction) :
+  NoRight (Action.joint X Y) B A jur = not_M3 (Duty (Action.elective (~X) (~Y)) A B jur)
 ```
 
-#### Theorem 4E: The Competence Shield (Immunity Non-Distributivity) (`theorem4E_immunity_non_distributivity`)
-Constructively proven: Competence over an elective portfolio (`X ⊕ Y`) is an independent institutional power; possessing power over individual acts does not entail power over their elective combination:
+#### Theorem 6E: Immunity Non-Distributivity over Elective Transitions
+Constructively proven: Immunity against an elective mutation cannot be reduced to the conjunction of atomic powers:
 ```text
-theorem theorem4E_immunity_non_distributivity :
-    ∃ (X Y : Action) (B A : Agent) (jur : Jurisdiction),
-      Immunity (Action.elective X Y) B A jur ≠ not_M3 (and_K (Power X A B jur) (Power Y A B jur))
+theorem immunity_elective_non_distributivity :
+  ∃ (X Y : Action) (B A : Agent) (jur : Jurisdiction),
+    Immunity (Action.elective X Y) B A jur ≠ not_M3 (and_K (Power X A B jur) (Power Y A B jur))
 ```
 
 ---
 
-### 5.6. Fundamental Theorems: Hartian Nullity & Dynamic Detachment Termination
+### 5.8. Theorem Group 7: Institutional Nullity and Operational Termination
 
-#### Theorem: Hartian Institutional Nullity Metatheorem (`hartian_institutional_nullity`)
+#### Theorem 7A: Hartian Institutional Nullity Metatheorem (`hartian_institutional_nullity`)
 An unauthorized legal act executed without active second-order competence (`Power ≠ M3.T`) reduces strictly to an institutional identity transformation (a legal nullity):
 ```text
 theorem hartian_institutional_nullity {σ : Type}
@@ -584,35 +608,39 @@ theorem hartian_institutional_nullity {σ : Type}
     (guard : ∀ α obl oblg jur st, Power α obl oblg jur ≠ M3.T → Δ α obl oblg jur st = st)
     (α : Action) (A B : Agent) (jur : Jurisdiction) (st : σ)
     (hUnauthorized : Power α A B jur ≠ M3.T) :
-    Δ α A B jur st = st
+  Δ α A B jur st = st
 ```
 
-#### Theorem: Topological Acyclicity & Defeat Loop Impossibility
-In any well-formed jurisdiction `jur`, the extended dependency graph G* contains no 1-cycles, 2-cycles, or defeat-prerequisite deadlocks:
-```text
-theorem no_direct_dependency_cycle (jur : Jurisdiction) (hwf : Jurisdiction_WF jur)
-    (r : Rule) (hr : r ∈ jur.rules) :
-    ¬ RuleDependsOn jur r r
-
-theorem no_mutual_dependency_cycle (jur : Jurisdiction) (hwf : Jurisdiction_WF jur)
-    (r₁ r₂ : Rule) (hr1 : r₁ ∈ jur.rules)
-    (h12 : RuleDependsOn jur r₁ r₂) (h21 : RuleDependsOn jur r₂ r₁) : False
-
-theorem defeat_prerequisite_loop_impossible (jur : Jurisdiction) (hwf : Jurisdiction_WF jur)
-    (r₁ r₂ : Rule) (hr1 : r₁ ∈ jur.rules)
-    (hDefeat : RuleDependsOn jur r₁ r₂)
-    (hPrereq : RuleDependsOn jur r₂ r₁) : False
-```
-
-#### Theorem: Total Evaluation Termination (`duty_eval_terminates`, `power_eval_terminates`)
-Every query over `Duty` and `Power` evaluates to a unique, well-defined value in `M3` in finite steps:
+#### Theorem 7B: Total Operational Evaluation Termination
+Every dynamic evaluation query over `Duty` and `Power` evaluates to a unique, well-defined value in `M3` in finite steps without divergence:
 ```text
 theorem duty_eval_terminates (α : Action) (A B : Agent) (jur : Jurisdiction) :
-    ∃ (result : M3), Duty α A B jur = result
+  ∃ (result : M3), Duty α A B jur = result
 
 theorem power_eval_terminates (α : Action) (A B : Agent) (jur : Jurisdiction) :
-    ∃ (result : M3), Power α A B jur = result
+  ∃ (result : M3), Power α A B jur = result
 ```
+
+---
+
+### 5.9. Structural Well-Formedness Corollaries (Invariant Projections)
+
+The following properties are not freestanding mathematical discoveries; they are **direct projections of the well-formedness invariants** (`Jurisdiction_WF jur`) governing valid normative orders:
+
+* **Corollary 1 (Preemption Decidability)**: Conflicting rules always possess strictly distinct relative precedence, eliminating antinomic ties:
+  ```text
+  ∀ r₁ r₂ ∈ jur.rules, (r₁ ≠ r₂ ∧ Conflicts r₁ r₂ = true) ⟹
+    (HasPrecedenceOver r₁ r₂ jur ∨ HasPrecedenceOver r₂ r₁ jur)
+  ```
+* **Corollary 2 (Direct Irreflexivity / No 1-Cycles)**: No rule can depend on its own consequence:
+  ```text
+  ∀ r ∈ jur.rules, ¬ RuleDependsOn jur r r
+  ```
+* **Corollary 3 (Mutual Exclusion / No 2-Cycles)**: Mutual dependencies between pairs of rules are impossible:
+  ```text
+  ∀ r₁ r₂ ∈ jur.rules, ¬ (RuleDependsOn jur r₁ r₂ ∧ RuleDependsOn jur r₂ r₁)
+  ```
+* **Corollary 4 (Defeat-Prerequisite Loop Impossibility)**: A higher-priority defeater rule cannot depend on the duty or power established by the subordinate rule it defeats. Any such cyclical drafting is rejected statically by `Jurisdiction_WF`.
 
 ---
 
@@ -621,11 +649,12 @@ theorem power_eval_terminates (α : Action) (A B : Agent) (jur : Jurisdiction) :
 ### 6.1. The Root Primitive: McCarthy Sequential Conditional (`cond`)
 ```text
 cond(c : M3, t : M3, f : M3) : M3 ≡
-    match c with
-    | M3.T => t
-    | M3.F => f
-    | M3.U => M3.U
+  match c with
+  | M3.T => t
+  | M3.F => f
+  | M3.U => M3.U
 ```
+* **Legal Gating Invariant**: Operative conditions precedent and contractual triggers are expressed natively via `cond(condition, consequence, M3.U)`. When a condition precedent fails (`F`) or is unverified (`U`), the consequence safely resolves to dormant (`U`) without creating false breaches.
 
 ### 6.2. Universal Involutive Strict Monotonic Negation (`not_M3`)
 ```text
@@ -641,38 +670,38 @@ not_M3(M3.U) ≡ M3.U
 
 #### Kleene Conjunction: `and_K`
 ```text
-and_K(M3.F, _)    ≡ M3.F
-and_K(_, M3.F)    ≡ M3.F
+and_K(M3.F, _) ≡ M3.F
+and_K(_, M3.F) ≡ M3.F
 and_K(M3.T, M3.T) ≡ M3.T
-and_K(_, _)       ≡ M3.U
+and_K(_, _) ≡ M3.U
 ```
 
 #### Kleene Disjunction: `or_K`
 ```text
-or_K(M3.T, _)    ≡ M3.T
-or_K(_, M3.T)    ≡ M3.T
+or_K(M3.T, _) ≡ M3.T
+or_K(_, M3.T) ≡ M3.T
 or_K(M3.F, M3.F) ≡ M3.F
-or_K(_, _)       ≡ M3.U
+or_K(_, _) ≡ M3.U
 ```
 
 #### Quantified Conjunction & Disjunction over Lists:
 ```text
 and_K_all(l : List(M3)) : M3 ≡
-    if l.any (· == M3.F) then M3.F
-    else if l.all (· == M3.T) then M3.T
-    else M3.U
+  if l.any (· == M3.F) then M3.F
+  else if l.all (· == M3.T) then M3.T
+  else M3.U
 
 or_K_all(l : List(M3)) : M3 ≡
-    if l.any (· == M3.T) then M3.T
-    else if l.all (· == M3.F) then M3.F
-    else M3.U
+  if l.any (· == M3.T) then M3.T
+  else if l.all (· == M3.F) then M3.F
+  else M3.U
 ```
 
 #### De Morgan & Commutativity Laws (Proven Theorems):
 * `theorem demorgan_and_K (p q : M3) : not_M3 (and_K p q) = or_K (not_M3 p) (not_M3 q)`
-* `theorem demorgan_or_K  (p q : M3) : not_M3 (or_K p q) = and_K (not_M3 p) (not_M3 q)`
-* `theorem and_K_comm     (p q : M3) : and_K p q = and_K q p`
-* `theorem or_K_comm      (p q : M3) : or_K p q = or_K q p`
+* `theorem demorgan_or_K (p q : M3) : not_M3 (or_K p q) = and_K (not_M3 p) (not_M3 q)`
+* `theorem and_K_comm (p q : M3) : and_K p q = and_K q p`
+* `theorem or_K_comm (p q : M3) : or_K p q = or_K q p`
 
 ---
 
@@ -682,36 +711,31 @@ or_K_all(l : List(M3)) : M3 ≡
 A rule `r` is defeated in jurisdiction `jur` iff there exists a conflicting rule in `jur.rules` of strictly higher precedence whose elements are verified:
 ```text
 IsDefeated(r : Rule, jur : Jurisdiction) : M3 ≡
-    or_K_all [ ElementsSatisfied(r', jur) | r' ∈ jur.rules,
-               HasPrecedenceOver(r', r, jur) ∧ Conflicts(r', r) = true ]
+  or_K_all [ ElementsSatisfied(r', jur) | r' ∈ jur.rules,
+             HasPrecedenceOver(r', r, jur) ∧ Conflicts(r', r) = true ]
 ```
 
 #### The Defeasible Effective Condition Operator:
 ```text
 EffectiveCondition(r : Rule, jur : Jurisdiction) : M3 ≡
-    and_K(ElementsSatisfied(r, jur), not_M3(IsDefeated(r, jur)))
+  and_K(ElementsSatisfied(r, jur), not_M3(IsDefeated(r, jur)))
 ```
-
-#### Asymmetric Sequential Connectives & Legal Guard:
-* `and_M(p, q) ≡ cond(p, q, M3.F)`
-* `or_M(p, q) ≡ cond(p, M3.T, cond(q, M3.T, M3.F))`
-* `legalGuardUndefeated(p, q) ≡ cond(and_K(p, not_M3(M3.F)), q, M3.U)`
 
 ---
 
 ### Connective Comparison Truth Table
 
-| p | q | legalGuardUndefeated(p, q) | and_K(p, q) | and_M(p, q) | or_K(p, q) | or_M(p, q) |
-| :-: | :-: | :-: | :-: | :-: | :-: | :-: |
-| **T** | **T** | **T** | **T** | **T** | **T** | **T** |
-| **T** | **F** | **F** | **F** | **F** | **T** | **T** |
-| **T** | **U** | **U** | **U** | **U** | **T** | **T** |
-| **F** | **T** | **U** | **F** | **F** | **T** | **T** |
-| **F** | **F** | **U** | **F** | **F** | **F** | **F** |
-| **F** | **U** | **U** | **F** | **F** | **U** | **U** |
-| **U** | **T** | **U** | **U** | **U** | **T** | **U** |
-| **U** | **F** | **U** | **F** | **U** | **U** | **U** |
-| **U** | **U** | **U** | **U** | **U** | **U** | **U** |
+| p | q | not_M3(p) | and_K(p, q) | or_K(p, q) | cond(p, q, U) |
+| :-: | :-: | :-: | :-: | :-: | :-: |
+| **T** | **T** | **F** | **T** | **T** | **T** |
+| **T** | **F** | **F** | **F** | **T** | **F** |
+| **T** | **U** | **F** | **U** | **T** | **U** |
+| **F** | **T** | **T** | **F** | **T** | **U** |
+| **F** | **F** | **T** | **F** | **F** | **U** |
+| **F** | **U** | **T** | **F** | **U** | **U** |
+| **U** | **T** | **U** | **U** | **T** | **U** |
+| **U** | **F** | **U** | **F** | **U** | **U** |
+| **U** | **U** | **U** | **U** | **U** | **U** |
 
 ---
 
@@ -722,7 +746,7 @@ EffectiveCondition(r : Rule, jur : Jurisdiction) : M3 ≡
 | **Truth Lattice (M3)** | `{T, F, U}` | McCarthy definedness truth lattice: `T` = Active/Compliant, `F` = Breached/Revoked, `U` = Dormant/Excused. |
 | **Agential Sort** | `Agent` | Sort of legal persons (`Alice`, `Bob`, `Client`, `Provider`, or `custom(String)`). |
 | **Agential Attribution**| `OptionAgent ::= None \| Some(A)` | Distinguishes delegable conduct (`None`) from personal covenants / *intuitu personae* (`Some(A)`). |
-| **Discrete Priority** | `Priority ≡ ℤ ∪ {+∞, -∞}` | Extended discrete integer ranks supporting limits `{+∞, -∞}` and total order. |
+| **Discrete Priority** | `Priority ≡ ℤ ∪ {+∞, -∞}` | Extended discrete integer ranks supporting limits `{+∞, -∞}` and total preemption order. |
 | **Stratified Precedence**| `HasPrecedenceOver(r₁, r₂, jur)` | Strict, well-founded preemption order establishing jurisdictional (*lex superior*) and intra-jurisdictional (*lex specialis*) precedence. |
 | **The Normative Order** | `Jurisdiction ≡ ⟨id, priority, rules⟩` | Autonomous, immutable formal legal order pairing a jurisdiction priority rank with an active rule list. |
 | **Prerequisite Elements**| `Element` | First-order terms querying empirical boundary signals (`RequireFact`), powers (`RequirePower`), or duties (`RequireDuty`). |
@@ -751,15 +775,17 @@ EffectiveCondition(r : Rule, jur : Jurisdiction) : M3 ≡
 
 ## 8. Theoretical Computational Complexity: O(N²) Bound
 
-This section establishes that the theoretical upper bound on both **Static Well-Formedness Validation** and **Dynamic Normative Detachment** is strictly **O(N²)**, where *N* is the number of rules in a jurisdiction. While the Lean 4 reference interpreter relies on pure, unmemoized structural recursion to optimize for equational clarity and proof transparency, the underlying relational semantics admit an optimal dynamic programming schedule bounded by O(N²).
+This section establishes that the theoretical upper bound on both **Static Well-Formedness Validation** and **Dynamic Normative Detachment** is strictly **O(N²)**, where N is the number of rules in a jurisdiction.
+
+While the Lean 4 reference interpreter relies on pure, unmemoized structural recursion to optimize for equational clarity and proof transparency, the underlying relational semantics admit an optimal dynamic programming schedule bounded by O(N²).
 
 ---
 
 ### 8.1. Parameterization and Cost Model
 
-Let 𝒥 be a jurisdiction.
-* **N = |𝒥.rules|**: Total number of rules in 𝒥.
-* **K = max_{r ∈ 𝒥.rules} |r.elements|**: Maximum elements per rule checklist. Contractual conditions are bounded drafting constants, so K = O(1).
+Let J be a jurisdiction.
+* **N = |J.rules|**: Total number of rules in J.
+* **K = max_{r ∈ J.rules} |r.elements|**: Maximum elements per rule checklist. Contractual conditions are bounded drafting constants, so K = O(1).
 * **Action Normalization**: For a fixed term signature Σ, Action Canonical Normal Form (ACNF) reduction and semantic equivalence checks (`α ≡_Σ β`) run in O(1) relative to N.
 
 ---

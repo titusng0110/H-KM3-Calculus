@@ -300,7 +300,7 @@ def showcase4 : IO Unit := do
   A rule commanding `Duty(mail_letter)` is indexed under `ACNF(mail_letter)`.
   Querying `Duty(elective(mail, burn))` finds no matching canonical rule and evaluates
   strictly to M3.U (Dormant).
-  By Theorem 3 (`theorem3_ross_shield_duty`), disjunction does NOT distribute.
+  By Theorem 5A (`theorem_ross_shield_duty`), disjunction does NOT distribute.
 -/
 def showcase5 : IO Unit := do
   IO.println hr
