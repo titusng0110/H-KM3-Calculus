@@ -4,7 +4,7 @@
 
 ## 1. The Core Ground Types and Ground Signature Registry
 
-Every entity in the H-KM3 universe belongs to one of nine foundational sorts:
+Every entity in the H-KM3 universe belongs to one of ten foundational sorts:
 
 * **Agent**: The inductive agential sort representing distinct legal persons:
   `Agent ::= Alice | Bob | Client | Provider | custom(id : String)`.
@@ -253,18 +253,12 @@ To ensure deterministic semantic equivalence across commutative, associative, an
 #### Definition (Canonical Normal Form `ACNF`):
 `ACNF(α)` denotes the unique, irreducible normal form of `α` obtained via the confluent, strongly terminating term rewriting system induced by the ACI equations.
 
-#### Dual Commutation Axiom (`acnf_dual_commute`):
-ACNF reduction commutes with the jural dual operator:
-```text
-∀ α : Action, ACNF(~α) = ~(ACNF(α))
-```
-
 #### Definition (Semantic Action Equivalence `≡_Σ`):
 Two action terms `α, β ∈ Action` are semantically equivalent iff their unique canonical normal forms are identical:
 ```text
 α ≡_Σ β ⟺ ACNF(α) = ACNF(β)
 ```
-* **Equivalence Properties**:
+* **Equivalence Properties (Derived Theorems)**:
   * `semanticActionEq_refl  : ∀ α, α ≡_Σ α`
   * `semanticActionEq_symm  : ∀ α β, α ≡_Σ β → β ≡_Σ α`
   * `semanticActionEq_trans : ∀ α β γ, α ≡_Σ β → β ≡_Σ γ → α ≡_Σ γ`
@@ -379,31 +373,76 @@ Power(α, A, B, jur) ≡
 
 ---
 
-## 5. Jural Opposites, Consistency Axioms, and Distribution Theorems
+## 5. Foundational Axioms and Fundamental Metatheorems
 
-### Axiom 1: First-Order Jural Opposites
+The mathematical foundation of the H-KM3 logic relational type system is defined by exactly **three foundational axioms**. All other relational laws, paradox dissolutions, Hohfeldian dualities, and consistency results are **constructively proven theorems**.
+
+---
+
+### 5.1. The Three Foundational System Axioms
+
+#### Axiom 1: Non-Self-Duality Axiom (`acnf_not_self_dual`)
+An action and its jural dual (~α) can never possess identical canonical normal forms. Conduct and its jural prohibition are mutually exclusive in the action algebra:
+```text
+axiom acnf_not_self_dual (α : Action) :
+    ACNF α ≠ ACNF (~α)
+```
+
+#### Axiom 2: Conjunction Product Homomorphism for Duty (`theorem2_duty_conjunction_product`)
+Duty distributes homomorphically over concurrent composite conduct under Strong Kleene conjunction:
+```text
+axiom theorem2_duty_conjunction_product (X Y : Action) (A B : Agent) (jur : Jurisdiction) :
+    Duty (Action.joint X Y) A B jur = and_K (Duty X A B jur) (Duty Y A B jur)
+```
+
+#### Axiom 3: Conjunction Product Homomorphism for Power (`theorem2_power_conjunction_product`)
+Institutional legal power distributes homomorphically over concurrent composite conduct under Strong Kleene conjunction:
+```text
+axiom theorem2_power_conjunction_product (X Y : Action) (A B : Agent) (jur : Jurisdiction) :
+    Power (Action.joint X Y) A B jur = and_K (Power X A B jur) (Power Y A B jur)
+```
+
+---
+
+### 5.2. Fundamental Theorems: Hohfeldian Closure & Opposites
+
+The classic Hohfeldian tables of correlatives and opposites derive directly as definitional and constructive theorems.
+
+#### Theorem: First-Order Jural Opposites (`axiom1_first_order_opposites`)
 Privilege is identically the negation of duty to perform the dual action:
 ```text
 theorem axiom1_first_order_opposites (α : Action) (A B : Agent) (jur : Jurisdiction) :
-    Privilege(α, A, B, jur) = not_M3(Duty(~α, A, B, jur))
+    Privilege α A B jur = not_M3 (Duty (~α) A B jur)
 ```
 
-### Axiom 2: Second-Order Jural Opposites
+#### Theorem: Second-Order Jural Opposites (`axiom2_second_order_opposites`)
 Immunity is identically the negation of counterparty power:
 ```text
 theorem axiom2_second_order_opposites (α : Action) (B A : Agent) (jur : Jurisdiction) :
-    Immunity(α, B, A, jur) = not_M3(Power(α, A, B, jur))
+    Immunity α B A jur = not_M3 (Power α A B jur)
 ```
 
-### Strict Priority Asymmetry
-Relative rule precedence is strictly asymmetric:
+#### Theorem: Full Hohfeldian Correlative Equivalences
+Correlatives across first- and second-order modalities are exact structural identities:
 ```text
-theorem priority_asymmetry (r₁ r₂ : Rule) (jur : Jurisdiction) :
-    (HasPrecedenceOver(r₁, r₂, jur) ∧ HasPrecedenceOver(r₂, r₁, jur)) ↔ False
+theorem hohfeld_claim_duty_correlative (α : Action) (B A : Agent) (jur : Jurisdiction) :
+    Claim α B A jur = Duty α A B jur
+
+theorem hohfeld_liability_power_correlative (α : Action) (B A : Agent) (jur : Jurisdiction) :
+    Liability α B A jur = Power α A B jur
+
+theorem hohfeld_noright_privilege_correlative (α : Action) (B A : Agent) (jur : Jurisdiction) :
+    NoRight α B A jur = Privilege α A B jur
+
+theorem hohfeld_disability_immunity_correlative (α : Action) (A B : Agent) (jur : Jurisdiction) :
+    Disability α A B jur = Immunity α B A jur
 ```
 
-### Conflict Scoping Predicate (`Conflicts`)
-Two rules conflict iff they share identical modalities, identical directed parties, and contradictory consequences or actions modulo ACNF:
+---
+
+### 5.3. Fundamental Theorems: Preemption, Isolation & Non-Self-Defeat
+
+#### Conflict Scoping Predicate (`Conflicts`):
 ```text
 def Conflicts (r₁ r₂ : Rule) : Bool :=
   (r₁.modality == r₂.modality) &&
@@ -413,119 +452,167 @@ def Conflicts (r₁ r₂ : Rule) : Bool :=
    (ACNF r₁.action == ACNF r₂.action && r₁.consequence != r₂.consequence))
 ```
 
-#### Axiom 3: Conflict Injective Priority
-Conflicting rules within a well-formed jurisdiction always have strictly distinct precedence:
+#### Theorem: Strict Priority Asymmetry (`priority_asymmetry`)
+Relative rule precedence is strictly asymmetric:
 ```text
-theorem axiom3_conflict_injective (jur : Jurisdiction) :
-    ∀ r₁ r₂, r₁ ∈ jur.rules → r₂ ∈ jur.rules →
-      (r₁ ≠ r₂ ∧ Conflicts r₁ r₂ = true) →
-      (HasPrecedenceOver(r₁, r₂, jur) ∨ HasPrecedenceOver(r₂, r₁, jur))
+theorem priority_asymmetry (p1 p2 : Priority) :
+    (Priority.gt p1 p2 = true ∧ Priority.gt p2 p1 = true) ↔ False
 ```
 
-#### Isolation & Non-Self-Defeat Theorems:
-* **Modality Isolation (`isolation_modality`)**:
-  ```text
-  r₁.modality ≠ r₂.modality ⟹ Conflicts(r₁, r₂) = false
-  ```
-  *(Primary duties and secondary powers never conflict).*
-* **Action Independence (`isolation_action`)**:
-  ```text
-  ACNF(r₁.action) ≠ ACNF(r₂.action) ⟹ ACNF(r₁.action) ≠ ACNF(~r₂.action) ⟹ Conflicts(r₁, r₂) = false
-  ```
-  *(Secondary remedial rules never defeat primary conduct terms).*
-* **Self-Dual Impossibility (`acnf_not_self_dual_bool`)**:
-  ```text
-  ∀ α : Action, (ACNF(α) == ACNF(~α)) = false
-  ```
-* **Non-Self-Defeat (`non_self_defeat`)**:
-  ```text
-  ∀ r : Rule, Conflicts(r, r) = false
-  ```
+#### Theorem: Conflict-Injective Priority (`axiom3_conflict_injective`)
+Conflicting rules within a well-formed jurisdiction always possess strictly distinct effective precedence:
+```text
+theorem axiom3_conflict_injective (jur : Jurisdiction) (hwf : Jurisdiction_WF jur) :
+    ∀ r₁ r₂, r₁ ∈ jur.rules → r₂ ∈ jur.rules →
+      (r₁ ≠ r₂ ∧ Conflicts r₁ r₂ = true) →
+      EffectivePriorityOf r₁ jur ≠ EffectivePriorityOf r₂ jur
+```
+
+#### Theorem: Modality Isolation (`isolation_modality`)
+Primary duties and secondary powers never conflict:
+```text
+theorem isolation_modality (r₁ r₂ : Rule) (h : r₁.modality ≠ r₂.modality) :
+    Conflicts r₁ r₂ = false
+```
+
+#### Theorem: Remedial Action Independence (`isolation_action`)
+Secondary remedial rules and distinct actions never defeat primary conduct terms:
+```text
+theorem isolation_action (r₁ r₂ : Rule)
+    (h1 : ACNF r₁.action ≠ ACNF r₂.action)
+    (h2 : ACNF r₁.action ≠ ACNF (~r₂.action)) :
+    Conflicts r₁ r₂ = false
+```
+
+#### Theorem: Non-Self-Defeat (`non_self_defeat`)
+By Axiom 1 (`acnf_not_self_dual`), no rule can ever conflict with or defeat itself:
+```text
+theorem non_self_defeat (r : Rule) :
+    Conflicts r r = false
+```
 
 ---
 
-### Consistency Invariants & Axiom D Soundness
+### 5.4. Fundamental Theorems: Axiom D Deontic Soundness
 
 A jurisdiction `jur` is consistent iff it is well-formed, free of simultaneous duties over dual actions, and free of simultaneous assertion and revocation of power:
-
 ```text
 def ConsistentJurisdiction (jur : Jurisdiction) : Prop :=
+  Jurisdiction_WF jur ∧
   (∀ α A B, ¬ (Duty α A B jur = M3.T ∧ Duty (~α) A B jur = M3.T)) ∧
   (∀ α A B, ¬ (Power α A B jur = M3.T ∧ Power α A B jur = M3.F))
 ```
 
-#### Theorem 1: Axiom D Soundness:
-* **First-Order Duty Soundness (`theorem1_axiom_d_duty`)**:
-  ```text
-  and_K (if Duty α A B jur == M3.T then M3.T else M3.F)
-        (if Duty (~α) A B jur == M3.T then M3.T else M3.F) = M3.F
-  ```
-* **Second-Order Power Soundness (`theorem1_axiom_d_power`)**:
-  ```text
-  and_K (if Power α A B jur == M3.T then M3.T else M3.F)
-        (if Power α A B jur == M3.F then M3.T else M3.F) = M3.F
-  ```
+#### Theorem 1A: First-Order Axiom D Duty Soundness (`theorem1_axiom_d_duty`)
+In any consistent jurisdiction, it is impossible for affirmative conduct and its dual forbearance to be concurrently mandatory:
+```text
+theorem theorem1_axiom_d_duty (jur : Jurisdiction) (h : ConsistentJurisdiction jur) (α : Action) (A B : Agent) :
+    and_K (if Duty α A B jur == M3.T then M3.T else M3.F)
+          (if Duty (~α) A B jur == M3.T then M3.T else M3.F) = M3.F
+```
+
+#### Theorem 1B: Second-Order Axiom D Power Soundness (`theorem1_axiom_d_power`)
+Institutional competence can never simultaneously evaluate to active competence (`T`) and revocation (`F`):
+```text
+theorem theorem1_axiom_d_power (jur : Jurisdiction) (h : ConsistentJurisdiction jur) (α : Action) (A B : Agent) :
+    and_K (if Power α A B jur == M3.T then M3.T else M3.F)
+          (if Power α A B jur == M3.F then M3.T else M3.F) = M3.F
+```
 
 ---
 
-### Distribution Theorems Across the Full Hohfeldian Square
+### 5.5. Fundamental Theorems: Deontic Paradox Dissolution & Distribution
 
-#### Theorem 2: Conjunction Product Homomorphism
-Duty and Power over joint actions distribute homomorphically under Kleene conjunction:
+#### Theorem 3: The Ross Shield (Duty & Power Non-Distributivity over Electives)
+Constructively proven: Alternative performance (`α ⊕ β`) is a conduct term in `Σ`, not a logical disjunction of modalities. Having a duty or power over `X` does not imply a duty or power over `X ⊕ Y`:
 ```text
-Duty(Action.joint(X, Y), A, B, jur) = and_K(Duty(X, A, B, jur), Duty(Y, A, B, jur))
-Power(Action.joint(X, Y), A, B, jur) = and_K(Power(X, A, B, jur), Power(Y, A, B, jur))
+theorem theorem3_ross_shield_duty :
+    ∃ (X Y : Action) (A B : Agent) (jur : Jurisdiction),
+      Duty (Action.elective X Y) A B jur ≠ or_K (Duty X A B jur) (Duty Y A B jur)
+
+theorem theorem3_ross_shield_power :
+    ∃ (X Y : Action) (A B : Agent) (jur : Jurisdiction),
+      Power (Action.elective X Y) A B jur ≠ or_K (Power X A B jur) (Power Y A B jur)
+```
+*(Dissolves Ross's Paradox mechanically: disjunction of deontic operators is non-distributive over elective actions).*
+
+#### Theorem 4A: Claim Distribution over Joint Actions (`theorem4A_claim_distribution`)
+```text
+theorem theorem4A_claim_distribution (X Y : Action) (B A : Agent) (jur : Jurisdiction) :
+    Claim (Action.joint X Y) B A jur = and_K (Claim X B A jur) (Claim Y B A jur)
 ```
 
-#### Theorem 3: The Ross Shield (Non-Distributivity of Elective Conduct)
-Alternative performance is an elective action constructor in `Σ`, not a disjunction of modalities:
-```text
-∃ (X Y : Action) (A B : Agent) (jur : Jurisdiction),
-  Duty(Action.elective(X, Y), A, B, jur) ≠ or_K(Duty(X, A, B, jur), Duty(Y, A, B, jur))
-
-∃ (X Y : Action) (A B : Agent) (jur : Jurisdiction),
-  Power(Action.elective(X, Y), A, B, jur) ≠ or_K(Power(X, A, B, jur), Power(Y, A, B, jur))
-```
-*(Dissolves Ross's Paradox: `(X ∨ Y) ∉ Action` represents a strict sort violation).*
-
-#### Theorem 4A: Claim Distribution over Joint Actions
-```text
-Claim(Action.joint(X, Y), B, A, jur) = and_K(Claim(X, B, A, jur), Claim(Y, B, A, jur))
-```
-
-#### Theorem 4B: Privilege Distribution over Elective Actions
+#### Theorem 4B: Privilege Distribution over Elective Actions (`theorem4B_privilege_distribution`)
 Privilege over elective conduct distributes as the dual conjunction of refraining from both options:
 ```text
-Privilege(Action.elective(X, Y), A, B, jur) =
-  not_M3(and_K(Duty(~X, A, B, jur), Duty(~Y, A, B, jur)))
+theorem theorem4B_privilege_distribution (X Y : Action) (A B : Agent) (jur : Jurisdiction) :
+    Privilege (Action.elective X Y) A B jur =
+      not_M3 (and_K (Duty (~X) A B jur) (Duty (~Y) A B jur))
 ```
 
-#### Theorem 4C: Privilege Non-Distributivity over Joint Actions
+#### Theorem 4C: Privilege Non-Distributivity over Joint Actions (`theorem4C_privilege_non_distributivity`)
+Constructively proven: Privilege over joint conduct does not distribute into the conjunction of individual privileges:
 ```text
-∃ (X Y : Action) (A B : Agent) (jur : Jurisdiction),
-  Privilege(Action.joint(X, Y), A, B, jur) ≠ and_K(Privilege(X, A, B, jur), Privilege(Y, A, B, jur))
+theorem theorem4C_privilege_non_distributivity :
+    ∃ (X Y : Action) (A B : Agent) (jur : Jurisdiction),
+      Privilege (Action.joint X Y) A B jur ≠ and_K (Privilege X A B jur) (Privilege Y A B jur)
 ```
 
-#### Theorem 4D: No-Right Distribution over Joint Actions
+#### Theorem 4D: No-Right Distribution over Joint Actions (`theorem4D_noright_distribution`)
 ```text
-NoRight(Action.joint(X, Y), B, A, jur) = not_M3(Duty(Action.elective(~X, ~Y), A, B, jur))
+theorem theorem4D_noright_distribution (X Y : Action) (B A : Agent) (jur : Jurisdiction) :
+    NoRight (Action.joint X Y) B A jur = not_M3 (Duty (Action.elective (~X) (~Y)) A B jur)
 ```
 
-#### Theorem 4E: Immunity Distribution over Elective Transitions
+#### Theorem 4E: The Competence Shield (Immunity Non-Distributivity) (`theorem4E_immunity_non_distributivity`)
+Constructively proven: Competence over an elective portfolio (`X ⊕ Y`) is an independent institutional power; possessing power over individual acts does not entail power over their elective combination:
 ```text
-Immunity(Action.elective(X, Y), B, A, jur) = not_M3(and_K(Power(X, A, B, jur), Power(Y, A, B, jur)))
+theorem theorem4E_immunity_non_distributivity :
+    ∃ (X Y : Action) (B A : Agent) (jur : Jurisdiction),
+      Immunity (Action.elective X Y) B A jur ≠ not_M3 (and_K (Power X A B jur) (Power Y A B jur))
 ```
 
-#### Additional Structural Corollaries:
-* **Duty from Privilege (`duty_from_privilege`)**:
-  `Duty(α, A, B, jur) = not_M3(Privilege(~α, A, B, jur))`
-* **Power from Immunity (`power_from_immunity`)**:
-  `Power(α, A, B, jur) = not_M3(Immunity(α, B, A, jur))`
-* **Power-Disability Incompatibility (`power_disability_incompatibility`)**:
-  `¬ (Power(α, A, B, jur) = M3.T ∧ Disability(α, A, B, jur) = M3.T)`
-* **Dual Action Commutations**:
-  * `~(Action.joint(α, β)) = Action.elective(~α, ~β)`
-  * `~(Action.elective(α, β)) = Action.joint(~α, ~β)`
+---
+
+### 5.6. Fundamental Theorems: Hartian Nullity & Dynamic Detachment Termination
+
+#### Theorem: Hartian Institutional Nullity Metatheorem (`hartian_institutional_nullity`)
+An unauthorized legal act executed without active second-order competence (`Power ≠ M3.T`) reduces strictly to an institutional identity transformation (a legal nullity):
+```text
+theorem hartian_institutional_nullity {σ : Type}
+    (Δ : Action → Agent → Agent → Jurisdiction → σ → σ)
+    (guard : ∀ α obl oblg jur st, Power α obl oblg jur ≠ M3.T → Δ α obl oblg jur st = st)
+    (α : Action) (A B : Agent) (jur : Jurisdiction) (st : σ)
+    (hUnauthorized : Power α A B jur ≠ M3.T) :
+    Δ α A B jur st = st
+```
+
+#### Theorem: Topological Acyclicity & Defeat Loop Impossibility
+In any well-formed jurisdiction `jur`, the extended dependency graph G* contains no 1-cycles, 2-cycles, or defeat-prerequisite deadlocks:
+```text
+theorem no_direct_dependency_cycle (jur : Jurisdiction) (hwf : Jurisdiction_WF jur)
+    (r : Rule) (hr : r ∈ jur.rules) :
+    ¬ RuleDependsOn jur r r
+
+theorem no_mutual_dependency_cycle (jur : Jurisdiction) (hwf : Jurisdiction_WF jur)
+    (r₁ r₂ : Rule) (hr1 : r₁ ∈ jur.rules)
+    (h12 : RuleDependsOn jur r₁ r₂) (h21 : RuleDependsOn jur r₂ r₁) : False
+
+theorem defeat_prerequisite_loop_impossible (jur : Jurisdiction) (hwf : Jurisdiction_WF jur)
+    (r₁ r₂ : Rule) (hr1 : r₁ ∈ jur.rules)
+    (hDefeat : RuleDependsOn jur r₁ r₂)
+    (hPrereq : RuleDependsOn jur r₂ r₁) : False
+```
+
+#### Theorem: Total Evaluation Termination (`duty_eval_terminates`, `power_eval_terminates`)
+Every query over `Duty` and `Power` evaluates to a unique, well-defined value in `M3` in finite steps:
+```text
+theorem duty_eval_terminates (α : Action) (A B : Agent) (jur : Jurisdiction) :
+    ∃ (result : M3), Duty α A B jur = result
+
+theorem power_eval_terminates (α : Action) (A B : Agent) (jur : Jurisdiction) :
+    ∃ (result : M3), Power α A B jur = result
+```
 
 ---
 
@@ -581,11 +668,11 @@ or_K_all(l : List(M3)) : M3 ≡
     else M3.U
 ```
 
-#### De Morgan & Commutativity Laws:
-* `not_M3(and_K(p, q)) = or_K(not_M3(p), not_M3(q))`
-* `not_M3(or_K(p, q))  = and_K(not_M3(p), not_M3(q))`
-* `and_K(p, q) = and_K(q, p)`
-* `or_K(p, q)  = or_K(q, p)`
+#### De Morgan & Commutativity Laws (Proven Theorems):
+* `theorem demorgan_and_K (p q : M3) : not_M3 (and_K p q) = or_K (not_M3 p) (not_M3 q)`
+* `theorem demorgan_or_K  (p q : M3) : not_M3 (or_K p q) = and_K (not_M3 p) (not_M3 q)`
+* `theorem and_K_comm     (p q : M3) : and_K p q = and_K q p`
+* `theorem or_K_comm      (p q : M3) : or_K p q = or_K q p`
 
 ---
 
@@ -630,33 +717,35 @@ EffectiveCondition(r : Rule, jur : Jurisdiction) : M3 ≡
 
 ## 7. Summary Table: Stratified Jurisprudence to Formal Logic
 
-| Legal Concept | H-KM3 Formal Notation | Mathematical Interpretation & Logical Semantics |
+| Legal Concept | H-KM3 Formal Notation | Formal Status & Mathematical Semantics |
 | :--- | :--- | :--- |
 | **Truth Lattice (M3)** | `{T, F, U}` | McCarthy definedness truth lattice: `T` = Active/Compliant, `F` = Breached/Revoked, `U` = Dormant/Excused. |
 | **Agential Sort** | `Agent` | Sort of legal persons (`Alice`, `Bob`, `Client`, `Provider`, or `custom(String)`). |
 | **Agential Attribution**| `OptionAgent ::= None \| Some(A)` | Distinguishes delegable conduct (`None`) from personal covenants / *intuitu personae* (`Some(A)`). |
 | **Discrete Priority** | `Priority ≡ ℤ ∪ {+∞, -∞}` | Extended discrete integer ranks supporting limits `{+∞, -∞}` and total order. |
-| **Stratified Precedence**| `HasPrecedenceOver(r₁, r₂, jur)` | Strict, well-founded preemption order establishing jurisdictional and intra-jurisdictional precedence without precision loss. |
+| **Stratified Precedence**| `HasPrecedenceOver(r₁, r₂, jur)` | Strict, well-founded preemption order establishing jurisdictional (*lex superior*) and intra-jurisdictional (*lex specialis*) precedence. |
 | **The Normative Order** | `Jurisdiction ≡ ⟨id, priority, rules⟩` | Autonomous, immutable formal legal order pairing a jurisdiction priority rank with an active rule list. |
 | **Prerequisite Elements**| `Element` | First-order terms querying empirical boundary signals (`RequireFact`), powers (`RequirePower`), or duties (`RequireDuty`). |
 | **Unified Rule Structure**| `Rule ≡ ⟨id, prio, elems, modality, action, obl, oblg, csq⟩` | Cartesian record attaching a Hohfeldian modality between an obligor and obligee for an action. |
 | **Jural Modality** | `Modality ::= Duty \| Power` | Foundational sort distinguishing first-order conduct obligations from second-order competence powers. |
 | **Active Duty** | `Duty(α, A, B, jur) = T` | Dynamic query evaluated across active rules (`ActiveRules`) and resolved via argmax under relative precedence. |
-| **Claim-Right** | `Claim(α, B, A, jur) ≡ Duty(...)` | Hohfeldian correlative; exact semantic aliasing. |
-| **Privilege (Liberty)** | `Privilege(α, A, B, jur) ≡ not_M3(...)` | Jural opposite of duty to refrain (`~α`), evaluated via universal involutive monotonic negation. |
+| **Claim-Right** | `Claim(α, B, A, jur) ≡ Duty(...)` | Hohfeldian correlative theorem; exact semantic aliasing. |
+| **Privilege (Liberty)** | `Privilege(α, A, B, jur) ≡ not_M3(...)` | Jural opposite theorem; negation of duty to refrain (`~α`), evaluated via universal involutive monotonic negation. |
 | **Legal Power** | `Power(α, A, B, jur) = T` | Derived second-order competence authorizing `A` to alter `B`'s status via `α`. |
-| **Liability** | `Liability(α, B, A, jur) ≡ Power(...)` | Hohfeldian correlative of power. |
-| **Immunity Shield** | `Immunity(α, B, A, jur) ≡ not_M3(...)` | Absence of counterparty power establishes immunity; jural opposite of liability. |
-| **Disability** | `Disability(α, A, B, jur) ≡ Immunity(...)` | Hohfeldian correlative of immunity (`Immunity(α, B, A, jur)`). |
-| **Semantic Equivalence**| `α ≡_Σ β ⟺ ACNF(α) = ACNF(β)` | Conduct equivalence decidable modulo the ACI equational theory via canonical normal form equality. |
+| **Liability** | `Liability(α, B, A, jur) ≡ Power(...)` | Hohfeldian correlative theorem of power. |
+| **Immunity Shield** | `Immunity(α, B, A, jur) ≡ not_M3(...)` | Jural opposite theorem of liability; absence of counterparty power establishes immunity. |
+| **Disability** | `Disability(α, A, B, jur) ≡ Immunity(...)` | Hohfeldian correlative theorem of immunity (`Immunity(α, B, A, jur)`). |
+| **Non-Self-Duality** | `ACNF α ≠ ACNF (~α)` | **Axiom 1**: Mutually exclusive canonical forms between conduct and dual forbearance. |
+| **Duty Product Homomorphism** | `Duty(joint) = and_K(...)` | **Axiom 2**: Product homomorphism over concurrent conduct for `Duty`. |
+| **Power Product Homomorphism** | `Power(joint) = and_K(...)` | **Axiom 3**: Product homomorphism over concurrent conduct for `Power`. |
 | **Conflict Scoping** | `Conflicts(r₁, r₂ : Rule) : Bool` | Pairwise boolean filter isolating preemption to identical modalities, parties, and contradictory actions or consequences. |
-| **Remedial Independence**| `isolation_action` | Structural independence proving secondary remedial sanctions never defeat primary conduct terms. |
-| **Modality Isolation** | `isolation_modality` | Guarantees primary duties and secondary powers never enter mutual conflict. |
-| **Non-Self-Defeat** | `non_self_defeat` | Proves `Conflicts(r, r) = false` via action dual inequality (`ACNF(α) ≠ ACNF(~α)`). |
+| **Remedial Independence**| `isolation_action` | Theorem: Secondary remedial sanctions never defeat primary conduct terms. |
+| **Modality Isolation** | `isolation_modality` | Theorem: Primary duties and secondary powers never enter mutual conflict. |
+| **Non-Self-Defeat** | `non_self_defeat` | Theorem: Proves `Conflicts(r, r) = false` via Axiom 1. |
 | **Circumscriptive Defeat**| `IsDefeated(r, jur) = T` | Preemptive defeater suppressing an obligation or power to `U` without asserting breach (`F`). |
-| **Conjunction Homomorphism**| `Duty(joint) ≡ and_K(...)` | Exact product homomorphism over concurrent conduct for both `Duty` and `Power`. |
-| **The Ross Shield** | `Duty(elective) ≠ or_K(...)` | Decouples alternative action algebra from logical disjunction, mechanically dissolving Ross's Paradox. |
-| **Axiom D Consistency** | `ConsistentJurisdiction(jur)` | Provable absence of normative contradictions across all stratified jurisdictions. |
+| **The Ross Shield** | `Duty(elective) ≠ or_K(...)` | Theorem: Decouples alternative action algebra from logical disjunction, dissolving Ross's Paradox. |
+| **Hartian Nullity** | `hartian_institutional_nullity` | Theorem: Unauthorized exercise of secondary power strictly yields an identity transformation. |
+| **Axiom D Consistency** | `ConsistentJurisdiction(jur)` | Theorem: Provable absence of normative contradictions across all stratified jurisdictions. |
 
 ---
 
