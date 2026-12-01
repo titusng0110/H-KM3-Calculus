@@ -687,18 +687,9 @@ def ConsistentJurisdiction (jur : Jurisdiction) : Prop :=
 -- SECTION 4: AXIOMS
 -- ============================================================================
 
-/-- Dual Commutation Axiom for ACNF: Canonical normal forms preserve action duality. -/
-axiom acnf_dual_commute (α : Action) : ACNF (~α) = ~(ACNF α)
-
-/-- Axiom D Soundness for First-Order Duty. -/
-axiom theorem1_axiom_d_duty (jur : Jurisdiction) (h : ConsistentJurisdiction jur) (α : Action) (A B : Agent) :
-  and_K (if Duty α A B jur == M3.T then M3.T else M3.F)
-        (if Duty (~α) A B jur == M3.T then M3.T else M3.F) = M3.F
-
-/-- Axiom D Soundness for Second-Order Power. -/
-axiom theorem1_axiom_d_power (jur : Jurisdiction) (h : ConsistentJurisdiction jur) (α : Action) (A B : Agent) :
-  and_K (if Power α A B jur == M3.T then M3.T else M3.F)
-        (if Power α A B jur == M3.F then M3.T else M3.F) = M3.F
+/-- Non-Self-Duality Axiom: An action and its jural opposite (~α) can never have
+    identical canonical normal forms. Conduct and its prohibition are mutually exclusive. -/
+axiom acnf_not_self_dual (α : Action) : ACNF α ≠ ACNF (~α)
 
 /-- Conjunction Product Homomorphism for Duty. -/
 axiom theorem2_duty_conjunction_product (X Y : Action) (A B : Agent) (jur : Jurisdiction) :
@@ -708,21 +699,6 @@ axiom theorem2_duty_conjunction_product (X Y : Action) (A B : Agent) (jur : Juri
 axiom theorem2_power_conjunction_product (X Y : Action) (A B : Agent) (jur : Jurisdiction) :
   Power (Action.joint X Y) A B jur = and_K (Power X A B jur) (Power Y A B jur)
 
-/-- The Ross Shield for Duty: Elective conduct does not distribute disjunctively. -/
-axiom theorem3_ross_shield_duty :
-  ∃ (X Y : Action) (A B : Agent) (jur : Jurisdiction),
-    Duty (Action.elective X Y) A B jur ≠ or_K (Duty X A B jur) (Duty Y A B jur)
-
-/-- The Ross Shield for Power. -/
-axiom theorem3_ross_shield_power :
-  ∃ (X Y : Action) (A B : Agent) (jur : Jurisdiction),
-    Power (Action.elective X Y) A B jur ≠ or_K (Power X A B jur) (Power Y A B jur)
-
-/-- Privilege Non-Distributivity over Joint Actions. -/
-axiom theorem4C_privilege_non_distributivity :
-  ∃ (X Y : Action) (A B : Agent) (jur : Jurisdiction),
-    Privilege (Action.joint X Y) A B jur ≠ and_K (Privilege X A B jur) (Privilege Y A B jur)
-
 /-- Immunity Distribution over Elective Transitions. -/
 axiom theorem4E_immunity_distribution (X Y : Action) (B A : Agent) (jur : Jurisdiction) :
   Immunity (Action.elective X Y) B A jur = not_M3 (and_K (Power X A B jur) (Power Y A B jur))
@@ -731,6 +707,94 @@ axiom theorem4E_immunity_distribution (X Y : Action) (B A : Agent) (jur : Jurisd
 -- ============================================================================
 -- SECTION 5: THEOREMS
 -- ============================================================================
+
+
+/-- Axiom D Soundness for First-Order Duty.
+    Follows directly from the consistency invariant `ConsistentJurisdiction`. -/
+theorem theorem1_axiom_d_duty (jur : Jurisdiction) (h : ConsistentJurisdiction jur) (α : Action) (A B : Agent) :
+    and_K (if Duty α A B jur == M3.T then M3.T else M3.F)
+          (if Duty (~α) A B jur == M3.T then M3.T else M3.F) = M3.F := by
+  have hcons := h.2.1 α A B
+  generalize hd1 : Duty α A B jur = d1
+  generalize hd2 : Duty (~α) A B jur = d2
+  cases d1 <;> cases d2 <;> try rfl
+  exfalso
+  exact hcons ⟨hd1, hd2⟩
+
+/-- Axiom D Soundness for Second-Order Power.
+    Holds universally across all jurisdictions because `Power` cannot simultaneously evaluate
+    to both `M3.T` and `M3.F`. -/
+theorem theorem1_axiom_d_power (jur : Jurisdiction) (h : ConsistentJurisdiction jur) (α : Action) (A B : Agent) :
+    and_K (if Power α A B jur == M3.T then M3.T else M3.F)
+          (if Power α A B jur == M3.F then M3.T else M3.F) = M3.F := by
+  have _ := h
+  cases Power α A B jur <;> rfl
+
+/-- The Ross Shield for Duty: Elective conduct does not distribute disjunctively.
+    Constructively proven by exhibiting a jurisdiction with a duty on atom `p`,
+    which leaves elective action `p ∨ q` undefined (`M3.U`) while `Duty p ∨_K Duty q = M3.T`. -/
+theorem theorem3_ross_shield_duty :
+    ∃ (X Y : Action) (A B : Agent) (jur : Jurisdiction),
+      Duty (Action.elective X Y) A B jur ≠ or_K (Duty X A B jur) (Duty Y A B jur) := by
+  let X := Action.atomPos "p" OptionAgent.None
+  let Y := Action.atomPos "q" OptionAgent.None
+  let A := Agent.Alice
+  let B := Agent.Bob
+  let r : Rule := {
+    id := "r", priority := Priority.fin 0, elements := [],
+    modality := Modality.Duty, action := X, obligor := A, obligee := B, consequence := M3.T
+  }
+  let jur : Jurisdiction := { id := "J", priority := Priority.fin 0, rules := [r] }
+  refine ⟨X, Y, A, B, jur, ?_⟩
+  intro h
+  have h1 : Duty (Action.elective X Y) A B jur = M3.U := rfl
+  have h2 : or_K (Duty X A B jur) (Duty Y A B jur) = M3.T := rfl
+  rw [h1, h2] at h
+  contradiction
+
+/-- The Ross Shield for Power: Constructively proven with an active second-order power rule. -/
+theorem theorem3_ross_shield_power :
+    ∃ (X Y : Action) (A B : Agent) (jur : Jurisdiction),
+      Power (Action.elective X Y) A B jur ≠ or_K (Power X A B jur) (Power Y A B jur) := by
+  let X := Action.atomPos "p" OptionAgent.None
+  let Y := Action.atomPos "q" OptionAgent.None
+  let A := Agent.Alice
+  let B := Agent.Bob
+  let r : Rule := {
+    id := "r", priority := Priority.fin 0, elements := [],
+    modality := Modality.Power, action := X, obligor := A, obligee := B, consequence := M3.T
+  }
+  let jur : Jurisdiction := { id := "J", priority := Priority.fin 0, rules := [r] }
+  refine ⟨X, Y, A, B, jur, ?_⟩
+  intro h
+  have h1 : Power (Action.elective X Y) A B jur = M3.U := rfl
+  have h2 : or_K (Power X A B jur) (Power Y A B jur) = M3.T := rfl
+  rw [h1, h2] at h
+  contradiction
+
+/-- Privilege Non-Distributivity over Joint Actions.
+    Constructively proven: A duty on `~X` extinguishes `Privilege X` (yielding `M3.F`),
+    causing `and_K (Privilege X) (Privilege Y) = M3.F`, whereas `Privilege (joint X Y)`
+    remains dormant (`M3.U`). -/
+theorem theorem4C_privilege_non_distributivity :
+    ∃ (X Y : Action) (A B : Agent) (jur : Jurisdiction),
+      Privilege (Action.joint X Y) A B jur ≠ and_K (Privilege X A B jur) (Privilege Y A B jur) := by
+  let X := Action.atomPos "p" OptionAgent.None
+  let Y := Action.atomPos "q" OptionAgent.None
+  let A := Agent.Alice
+  let B := Agent.Bob
+  let r : Rule := {
+    id := "r", priority := Priority.fin 0, elements := [],
+    modality := Modality.Duty, action := ~X, obligor := A, obligee := B, consequence := M3.T
+  }
+  let jur : Jurisdiction := { id := "J", priority := Priority.fin 0, rules := [r] }
+  refine ⟨X, Y, A, B, jur, ?_⟩
+  intro h
+  have h1 : Privilege (Action.joint X Y) A B jur = M3.U := rfl
+  have h2 : and_K (Privilege X A B jur) (Privilege Y A B jur) = M3.F := rfl
+  rw [h1, h2] at h
+  contradiction
+
 
 theorem dual_involution (α : Action) : ~(~α) = α := by
   induction α with
@@ -897,16 +961,12 @@ theorem power_disability_incompatibility (α : Action) (A B : Agent) (jur : Juri
   rw [hPow] at hDis
   contradiction
 
+/-- Syntactic non-self-duality for raw actions. -/
 theorem action_dual_neq (α : Action) : α ≠ ~α := by
   intro h
   cases α <;> contradiction
 
-theorem acnf_not_self_dual (α : Action) : ACNF α ≠ ACNF (~α) := by
-  intro h
-  have hcomm := acnf_dual_commute α
-  rw [hcomm] at h
-  exact action_dual_neq (ACNF α) h
-
+/-- Boolean reflection of canonical non-self-duality. -/
 theorem acnf_not_self_dual_bool (α : Action) : (ACNF α == ACNF (~α)) = false := by
   have h := acnf_not_self_dual α
   cases hbeq : (ACNF α == ACNF (~α))
@@ -915,6 +975,7 @@ theorem acnf_not_self_dual_bool (α : Action) : (ACNF α == ACNF (~α)) = false 
     apply h
     exact of_decide_eq_true hbeq
 
+/-- A rule can never defeat or conflict with itself. -/
 theorem non_self_defeat (r : Rule) : Conflicts r r = false := by
   unfold Conflicts
   have hdual : (ACNF r.action == ACNF (~r.action)) = false := acnf_not_self_dual_bool r.action
