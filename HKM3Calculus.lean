@@ -699,10 +699,6 @@ axiom theorem2_duty_conjunction_product (X Y : Action) (A B : Agent) (jur : Juri
 axiom theorem2_power_conjunction_product (X Y : Action) (A B : Agent) (jur : Jurisdiction) :
   Power (Action.joint X Y) A B jur = and_K (Power X A B jur) (Power Y A B jur)
 
-/-- Immunity Distribution over Elective Transitions. -/
-axiom theorem4E_immunity_distribution (X Y : Action) (B A : Agent) (jur : Jurisdiction) :
-  Immunity (Action.elective X Y) B A jur = not_M3 (and_K (Power X A B jur) (Power Y A B jur))
-
 
 -- ============================================================================
 -- SECTION 5: THEOREMS
@@ -792,6 +788,42 @@ theorem theorem4C_privilege_non_distributivity :
   intro h
   have h1 : Privilege (Action.joint X Y) A B jur = M3.U := rfl
   have h2 : and_K (Privilege X A B jur) (Privilege Y A B jur) = M3.F := rfl
+  rw [h1, h2] at h
+  contradiction
+
+/-- Theorem 4E: The Competence Shield (Immunity Non-Distributivity over Elective Transitions).
+    Legal Philosophy: Competence over an elective portfolio (X ⊕ Y) is an independent
+    institutional power. Possessing power over individual acts X and Y does not entail
+    power over their elective combination. Therefore, Immunity against an elective transition
+    does NOT distribute into the conjunction of atomic powers.
+
+    Constructively proven: Alice has active Power over X and Power over Y.
+    Under naive distribution, `not_M3 (and_K (Power X) (Power Y))` yields `M3.F` (Bob is not immune).
+    However, because the jurisdiction has no explicit rule granting the elective competence (X ⊕ Y),
+    `Power (elective X Y)` evaluates to `M3.U`, yielding `Immunity = not_M3 M3.U = M3.U`.
+    Since `M3.U ≠ M3.F`, distribution fails. -/
+theorem theorem4E_immunity_non_distributivity :
+    ∃ (X Y : Action) (B A : Agent) (jur : Jurisdiction),
+      Immunity (Action.elective X Y) B A jur ≠ not_M3 (and_K (Power X A B jur) (Power Y A B jur)) := by
+  let X := Action.atomPos "p" OptionAgent.None
+  let Y := Action.atomPos "q" OptionAgent.None
+  let A := Agent.Alice
+  let B := Agent.Bob
+  let r1 : Rule := {
+    id := "r1", priority := Priority.fin 0, elements := [],
+    modality := Modality.Power, action := X, obligor := A, obligee := B, consequence := M3.T
+  }
+  let r2 : Rule := {
+    id := "r2", priority := Priority.fin 1, elements := [],
+    modality := Modality.Power, action := Y, obligor := A, obligee := B, consequence := M3.T
+  }
+  let jur : Jurisdiction := { id := "J", priority := Priority.fin 0, rules := [r1, r2] }
+  refine ⟨X, Y, B, A, jur, ?_⟩
+  intro h
+  -- Immunity (elective X Y) = not_M3 (Power (elective X Y)) = not_M3 M3.U = M3.U
+  have h1 : Immunity (Action.elective X Y) B A jur = M3.U := rfl
+  -- not_M3 (and_K (Power X) (Power Y)) = not_M3 (and_K M3.T M3.T) = not_M3 M3.T = M3.F
+  have h2 : not_M3 (and_K (Power X A B jur) (Power Y A B jur)) = M3.F := rfl
   rw [h1, h2] at h
   contradiction
 
