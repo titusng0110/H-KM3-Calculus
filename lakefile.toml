@@ -1,0 +1,10 @@
+name = "H-KM3-Calculus"
+version = "0.1.0"
+defaultTargets = ["h-km3-calculus"]
+
+[[lean_lib]]
+name = "HKM3Calculus"
+
+[[lean_exe]]
+name = "h-km3-calculus"
+root = "Main"
