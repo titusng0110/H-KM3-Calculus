@@ -2,7 +2,7 @@ import HKM3Calculus
 
 /-!
   ============================================================================
-  THE H-KM3 LOGIC RELATIONAL TYPE SYSTEM
+  THE H-KM3 Calculus RELATIONAL TYPE SYSTEM
   Executable Demonstration Suite for the Lean 4 Mechanized Proof
   ============================================================================
 

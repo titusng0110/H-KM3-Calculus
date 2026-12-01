@@ -1,6 +1,6 @@
 /-
   ============================================================================
-  THE H-KM3 LOGIC RELATIONAL TYPE SYSTEM
+  THE H-KM3 Calculus RELATIONAL TYPE SYSTEM
   Formal Specification in Vanilla Lean 4 (No Mathlib Required)
 
   Architecture:
