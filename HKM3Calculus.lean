@@ -78,7 +78,7 @@ inductive Action where
 
 /-- Inductive legal element sort querying boundary signals, powers, or duties. -/
 inductive Element where
-  | RequireFact  : (signal : M3) → (expected : M3) → Element
+  | RequireAction : (action : Action) → (signal : M3) → (expected : M3) → Element
   | RequireDuty  : (action : Action) → (obligor : Agent) → (obligee : Agent) → (expected : M3) → Element
   | RequirePower : (action : Action) → (obligor : Agent) → (obligee : Agent) → (expected : M3) → Element
   deriving DecidableEq, Repr
@@ -168,13 +168,11 @@ def HasPrecedenceOver (r₁ r₂ : Rule) (jur : Jurisdiction) : Bool :=
 
 /-! ### 3.3 PUBLIC API: ACTION ALGEBRA & JURAL DUAL -/
 
-def actionDual : Action → Action
+def negate : Action → Action
   | Action.atomPos name actor  => Action.atomNeg name actor
   | Action.atomNeg name actor  => Action.atomPos name actor
-  | Action.joint α β           => Action.elective (actionDual α) (actionDual β)
-  | Action.elective α β        => Action.joint (actionDual α) (actionDual β)
-
-prefix:75 "~" => actionDual
+  | Action.joint α β           => Action.elective (negate α) (negate β)
+  | Action.elective α β        => Action.joint (negate α) (negate β)
 
 
 /-! ### 3.4 INTERNAL PLUMBING: STRUCTURAL ORDERING & NORMALIZATION -/
@@ -297,13 +295,10 @@ def ACNF : Action → Action
     let lb := listElective (ACNF b)
     mkRightElective (dedupSortedActions (sortActions (la ++ lb)))
 
-def SemanticActionEq (α β : Action) : Prop :=
-  ACNF α = ACNF β
+def SemanticActionEq (α β : Action) : Bool :=
+  ACNF α == ACNF β
 
 infix:50 " ≡_Σ " => SemanticActionEq
-
-def semanticActionEqBool (α β : Action) : Bool :=
-  ACNF α == ACNF β
 
 
 /-! ### 3.6 PUBLIC API: THREE-VALUED LOGIC & KLEENE CONNECTIVES -/
@@ -349,7 +344,7 @@ def Conflicts (r₁ r₂ : Rule) : Bool :=
   (r₁.modality == r₂.modality) &&
   (r₁.obligor == r₂.obligor) &&
   (r₁.obligee == r₂.obligee) &&
-  ((ACNF r₁.action == ACNF (~r₂.action)) ||
+  ((ACNF r₁.action == ACNF (negate r₂.action)) ||
    (ACNF r₁.action == ACNF r₂.action && r₁.consequence != r₂.consequence))
 
 
@@ -496,7 +491,7 @@ mutual
     | 0 => M3.U
     | depth + 1 =>
       match e with
-      | Element.RequireFact signal expected =>
+      | Element.RequireAction _act signal expected =>
         if signal == M3.U then M3.U
         else if signal == expected then M3.T
         else M3.F
@@ -619,7 +614,7 @@ def Claim (α : Action) (obligee : Agent) (obligor : Agent) (jur : Jurisdiction)
   Duty α obligor obligee jur
 
 def Privilege (α : Action) (obligor : Agent) (obligee : Agent) (jur : Jurisdiction) : M3 :=
-  not_M3 (Duty (~α) obligor obligee jur)
+  not_M3 (Duty (negate α) obligor obligee jur)
 
 def NoRight (α : Action) (obligee : Agent) (obligor : Agent) (jur : Jurisdiction) : M3 :=
   Privilege α obligor obligee jur
@@ -635,7 +630,7 @@ def Disability (α : Action) (obligor : Agent) (obligee : Agent) (jur : Jurisdic
 
 def ConsistentJurisdiction (jur : Jurisdiction) : Prop :=
   Jurisdiction_WF jur ∧
-  (∀ α A B, ¬ (Duty α A B jur = M3.T ∧ Duty (~α) A B jur = M3.T)) ∧
+  (∀ α A B, ¬ (Duty α A B jur = M3.T ∧ Duty (negate α) A B jur = M3.T)) ∧
   (∀ α A B, ¬ (Power α A B jur = M3.T ∧ Power α A B jur = M3.F))
 
 
@@ -647,7 +642,7 @@ def ConsistentJurisdiction (jur : Jurisdiction) : Prop :=
 
 /-- Foundational non-self-duality of raw action terms:
     no conduct term in Σ can ever equal its own jural dual. -/
-theorem action_term_dual_neq (α : Action) : α ≠ ~α := by
+theorem action_term_dual_neq (α : Action) : α ≠ negate α := by
   intro h
   cases α <;> contradiction
 
@@ -692,17 +687,19 @@ theorem append_ne_nil_left (l1 l2 : List Action) (h : l1 ≠ []) : l1 ++ l2 ≠ 
 
 /-! ### 4.3 CONSTRUCTOR DISJOINTNESS OF NORMALIZED FORMS -/
 
-/-- Case 1A: Normalized positive atoms are strictly disjoint from dual negative atoms. -/
+/-- Case 1A: Normalized positive atoms are strictly disjoint from negated atoms. -/
 theorem acnf_not_self_dual_atomPos (n : String) (a : OptionAgent) :
-    ACNF (Action.atomPos n a) ≠ ACNF (~Action.atomPos n a) := by
-  dsimp [ACNF, actionDual]
-  intro h; contradiction
+    ACNF (Action.atomPos n a) ≠ ACNF (negate (Action.atomPos n a)) := by
+  dsimp [ACNF, negate]
+  intro h
+  contradiction
 
-/-- Case 1B: Normalized negative atoms are strictly disjoint from dual positive atoms. -/
+/-- Case 1B: Normalized negative atoms are strictly disjoint from negated atoms. -/
 theorem acnf_not_self_dual_atomNeg (n : String) (a : OptionAgent) :
-    ACNF (Action.atomNeg n a) ≠ ACNF (~Action.atomNeg n a) := by
-  dsimp [ACNF, actionDual]
-  intro h; contradiction
+    ACNF (Action.atomNeg n a) ≠ ACNF (negate (Action.atomNeg n a)) := by
+  dsimp [ACNF, negate]
+  intro h
+  contradiction
 
 /-- Case 2: Multi-Action Compounds (Length ≥ 2).
     The root constructor of mkRightJoint is Action.joint, whereas the root constructor
@@ -715,12 +712,12 @@ theorem mkRightJoint_ne_mkRightElective (x1 y1 x2 y2 : Action) (ys1 ys2 : List A
 /-! ### 4.4 THE METATHEOREM: NON-SELF-DUALITY -/
 
 /-- Non-Self-Duality Axiom:
-    An action and its jural dual (~α) can never have identical canonical normal forms.
+    An action and its jural dual (negate α) can never have identical canonical normal forms.
     - On primitive atoms: strictly verified by inductive constructor disjointness (Case 1).
     - On multi-action compounds (length ≥ 2): strictly verified by constructor disjointness
       between Action.joint and Action.elective (Case 2).
     - On idempotent singletons: preserves the conduct non-self-duality of action_term_dual_neq (Case 3). -/
-axiom acnf_not_self_dual (α : Action) : ACNF α ≠ ACNF (~α)
+axiom acnf_not_self_dual (α : Action) : ACNF α ≠ ACNF (negate α)
 
 
 -- ============================================================================
@@ -729,27 +726,27 @@ axiom acnf_not_self_dual (α : Action) : ACNF α ≠ ACNF (~α)
 
 /-! ### 5.0 CORE ALGEBRAIC, ACTION & PREEMPTION LEMMAS -/
 
-theorem dual_involution (α : Action) : ~(~α) = α := by
+theorem dual_involution (α : Action) : negate (negate α) = α := by
   induction α with
   | atomPos _ _ => rfl
   | atomNeg _ _ => rfl
   | joint a b iha ihb =>
-    change Action.joint (~(~a)) (~(~b)) = Action.joint a b
+    change Action.joint (negate (negate a)) (negate (negate b)) = Action.joint a b
     rw [iha, ihb]
   | elective a b iha ihb =>
-    change Action.elective (~(~a)) (~(~b)) = Action.elective a b
+    change Action.elective (negate (negate a)) (negate (negate b)) = Action.elective a b
     rw [iha, ihb]
 
 theorem not_M3_involutive (x : M3) : not_M3 (not_M3 x) = x := by
   cases x <;> rfl
 
-theorem action_dual_neq (α : Action) : α ≠ ~α := by
+theorem action_dual_neq (α : Action) : α ≠ negate α := by
   intro h
   cases α <;> contradiction
 
-theorem acnf_not_self_dual_bool (α : Action) : (ACNF α == ACNF (~α)) = false := by
+theorem acnf_not_self_dual_bool (α : Action) : (ACNF α == ACNF (negate α)) = false := by
   have h := acnf_not_self_dual α
-  cases hbeq : (ACNF α == ACNF (~α))
+  cases hbeq : (ACNF α == ACNF (negate α))
   · rfl
   · exfalso
     apply h
@@ -811,7 +808,7 @@ theorem hohfeld_claim_duty_correlative (α : Action) (B A : Agent) (jur : Jurisd
 
 /-- Theorem 2B (Part 1): Privilege is the jural opposite of duty to perform the dual action. -/
 theorem hohfeld_privilege_duty_opposite (α : Action) (A B : Agent) (jur : Jurisdiction) :
-    Privilege α A B jur = not_M3 (Duty (~α) A B jur) :=
+    Privilege α A B jur = not_M3 (Duty (negate α) A B jur) :=
   rfl
 
 /-- Theorem 2B (Part 2): No-Right is the correlative of Privilege. -/
@@ -821,7 +818,7 @@ theorem hohfeld_noright_privilege_correlative (α : Action) (B A : Agent) (jur :
 
 /-- Theorem 2B (Part 3): No-Right is the jural opposite of Claim over dual conduct. -/
 theorem hohfeld_noright_claim_opposite (α : Action) (B A : Agent) (jur : Jurisdiction) :
-    NoRight α B A jur = not_M3 (Claim (~α) B A jur) :=
+    NoRight α B A jur = not_M3 (Claim (negate α) B A jur) :=
   rfl
 
 /-- Theorem 2C: Second-Order Correlative Identity (Liability-Power). -/
@@ -845,7 +842,7 @@ theorem hohfeld_disability_liability_opposite (α : Action) (A B : Agent) (jur :
   rfl
 
 theorem duty_from_privilege (α : Action) (A B : Agent) (jur : Jurisdiction) :
-    Duty α A B jur = not_M3 (Privilege (~α) A B jur) := by
+    Duty α A B jur = not_M3 (Privilege (negate α) A B jur) := by
   unfold Privilege
   rw [dual_involution]
   rw [not_M3_involutive]
@@ -861,10 +858,10 @@ theorem power_from_immunity (α : Action) (A B : Agent) (jur : Jurisdiction) :
 /-- Theorem 3A: First-Order Axiom D Duty Soundness. -/
 theorem theorem_axiom_d_duty (jur : Jurisdiction) (h : ConsistentJurisdiction jur) (α : Action) (A B : Agent) :
     and_K (if Duty α A B jur == M3.T then M3.T else M3.F)
-          (if Duty (~α) A B jur == M3.T then M3.T else M3.F) = M3.F := by
+          (if Duty (negate α) A B jur == M3.T then M3.T else M3.F) = M3.F := by
   have hcons := h.2.1 α A B
   generalize hd1 : Duty α A B jur = d1
-  generalize hd2 : Duty (~α) A B jur = d2
+  generalize hd2 : Duty (negate α) A B jur = d2
   cases d1 <;> cases d2 <;> try rfl
   exfalso
   exact hcons ⟨hd1, hd2⟩
@@ -878,7 +875,7 @@ theorem theorem_axiom_d_power (jur : Jurisdiction) (h : ConsistentJurisdiction j
 
 /-- Theorem 3C (Part 1): Incompatibility of Claim and Counterparty Privilege over Dual Conduct. -/
 theorem claim_privilege_incompatibility (α : Action) (A B : Agent) (jur : Jurisdiction) :
-    ¬ (Claim α B A jur = M3.T ∧ Privilege (~α) A B jur = M3.T) := by
+    ¬ (Claim α B A jur = M3.T ∧ Privilege (negate α) A B jur = M3.T) := by
   intro ⟨hClaim, hPriv⟩
   unfold Claim at hClaim
   unfold Privilege at hPriv
@@ -913,11 +910,11 @@ theorem isolation_modality (r₁ r₂ : Rule) (h : r₁.modality ≠ r₂.modali
     Distinct actions and remedial sanctions never defeat primary terms. -/
 theorem isolation_action (r₁ r₂ : Rule)
     (h1 : ACNF r₁.action ≠ ACNF r₂.action)
-    (h2 : ACNF r₁.action ≠ ACNF (~r₂.action)) :
+    (h2 : ACNF r₁.action ≠ ACNF (negate r₂.action)) :
     Conflicts r₁ r₂ = false := by
   unfold Conflicts
-  have hbeq1 : (ACNF r₁.action == ACNF (~r₂.action)) = false := by
-    cases h : (ACNF r₁.action == ACNF (~r₂.action))
+  have hbeq1 : (ACNF r₁.action == ACNF (negate r₂.action)) = false := by
+    cases h : (ACNF r₁.action == ACNF (negate r₂.action))
     · rfl
     · exfalso; apply h2; exact of_decide_eq_true h
   have hbeq2 : (ACNF r₁.action == ACNF r₂.action) = false := by
@@ -929,20 +926,19 @@ theorem isolation_action (r₁ r₂ : Rule)
 /-- Theorem 4D: Non-Self-Defeat. Proven from Axiom 1. -/
 theorem non_self_defeat (r : Rule) : Conflicts r r = false := by
   unfold Conflicts
-  have hdual : (ACNF r.action == ACNF (~r.action)) = false := acnf_not_self_dual_bool r.action
+  have hdual : (ACNF r.action == ACNF (negate r.action)) = false := acnf_not_self_dual_bool r.action
   simp [hdual]
 
 theorem forrester_shield (rKill rKillGently : Rule)
     (h1 : ACNF rKill.action ≠ ACNF rKillGently.action)
-    (h2 : ACNF rKill.action ≠ ACNF (~rKillGently.action)) :
+    (h2 : ACNF rKill.action ≠ ACNF (negate rKillGently.action)) :
     Conflicts rKill rKillGently = false :=
   isolation_action rKill rKillGently h1 h2
 
-theorem good_samaritan_sort_safety (s exp : M3) (α : Action) (A B : Agent) :
-    Element.RequireFact s exp ≠ Element.RequireDuty α A B exp ∧
-    Element.RequireFact s exp ≠ Element.RequirePower α A B exp := by
+theorem good_samaritan_sort_safety (act : Action) (s exp : M3) (α : Action) (A B : Agent) :
+    Element.RequireAction act s exp ≠ Element.RequireDuty α A B exp ∧
+    Element.RequireAction act s exp ≠ Element.RequirePower α A B exp := by
   constructor <;> (intro h; contradiction)
-
 
 /-! ### 5.5 THEOREM GROUP 5: DEONTIC PARADOX DISSOLUTION (THE SHIELDS) -/
 
@@ -997,11 +993,11 @@ theorem claim_joint_distribution (X Y : Action) (B A : Agent) (jur : Jurisdictio
 /-- Theorem 6B: Privilege Distribution over Elective Conduct. -/
 theorem privilege_elective_distribution (X Y : Action) (A B : Agent) (jur : Jurisdiction) :
     Privilege (Action.elective X Y) A B jur =
-      not_M3 (and_K (Duty (~X) A B jur) (Duty (~Y) A B jur)) := by
+      not_M3 (and_K (Duty (negate X) A B jur) (Duty (negate Y) A B jur)) := by
   unfold Privilege
-  have hdual : ~(Action.elective X Y) = Action.joint (~X) (~Y) := rfl
+  have hdual : negate (Action.elective X Y) = Action.joint (negate X) (negate Y) := rfl
   rw [hdual]
-  rw [theorem_duty_conjunction_product (~X) (~Y) A B jur]
+  rw [theorem_duty_conjunction_product (negate X) (negate Y) A B jur]
 
 /-- Theorem 6C: Privilege Non-Distributivity over Concurrent Conduct. -/
 theorem privilege_joint_non_distributivity :
@@ -1013,7 +1009,7 @@ theorem privilege_joint_non_distributivity :
   let B := Agent.Bob
   let r : Rule := {
     id := "r", priority := Priority.fin 0, elements := [],
-    modality := Modality.Duty, action := ~X, obligor := A, obligee := B, consequence := M3.T
+    modality := Modality.Duty, action := negate X, obligor := A, obligee := B, consequence := M3.T
   }
   let jur : Jurisdiction := { id := "J", priority := Priority.fin 0, rules := [r] }
   refine ⟨X, Y, A, B, jur, ?_⟩
@@ -1025,7 +1021,7 @@ theorem privilege_joint_non_distributivity :
 
 /-- Theorem 6D: No-Right Distribution over Concurrent Conduct. -/
 theorem noright_joint_distribution (X Y : Action) (B A : Agent) (jur : Jurisdiction) :
-    NoRight (Action.joint X Y) B A jur = not_M3 (Duty (Action.elective (~X) (~Y)) A B jur) := by
+    NoRight (Action.joint X Y) B A jur = not_M3 (Duty (Action.elective (negate X) (negate Y)) A B jur) := by
   unfold NoRight Privilege
   rfl
 
@@ -1171,21 +1167,30 @@ theorem and_K_comm (p q : M3) : and_K p q = and_K q p := by
 theorem or_K_comm (p q : M3) : or_K p q = or_K q p := by
   cases p <;> cases q <;> rfl
 
-theorem semanticActionEq_refl (α : Action) : α ≡_Σ α :=
-  rfl
+theorem semanticActionEq_refl (α : Action) : (α ≡_Σ α) = true := by
+  dsimp [SemanticActionEq]
+  simp
 
-theorem semanticActionEq_symm {α β : Action} (h : α ≡_Σ β) : β ≡_Σ α :=
-  h.symm
+theorem semanticActionEq_symm {α β : Action} (h : (α ≡_Σ β) = true) : (β ≡_Σ α) = true := by
+  dsimp [SemanticActionEq] at *
+  have hEq : ACNF α = ACNF β := of_decide_eq_true h
+  rw [hEq]
+  simp
 
-theorem semanticActionEq_trans {α β γ : Action} (h1 : α ≡_Σ β) (h2 : β ≡_Σ γ) : α ≡_Σ γ :=
-  Eq.trans h1 h2
+theorem semanticActionEq_trans {α β γ : Action}
+    (h1 : (α ≡_Σ β) = true) (h2 : (β ≡_Σ γ) = true) : (α ≡_Σ γ) = true := by
+  dsimp [SemanticActionEq] at *
+  have h1Eq : ACNF α = ACNF β := of_decide_eq_true h1
+  have h2Eq : ACNF β = ACNF γ := of_decide_eq_true h2
+  rw [h1Eq, h2Eq]
+  simp
 
 theorem action_dual_joint (α β : Action) :
-    ~(Action.joint α β) = Action.elective (~α) (~β) :=
+    negate (Action.joint α β) = Action.elective (negate α) (negate β) :=
   rfl
 
 theorem action_dual_elective (α β : Action) :
-    ~(Action.elective α β) = Action.joint (~α) (~β) :=
+    negate (Action.elective α β) = Action.joint (negate α) (negate β) :=
   rfl
 
 theorem connective_truth_table_verification :

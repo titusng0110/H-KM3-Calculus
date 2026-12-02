@@ -70,6 +70,7 @@ def showcase1 : IO Unit := do
   IO.println hr
 
   let actDeliver := Action.atomPos "deliver_microchips" OptionAgent.None
+  let actEmbargo := Action.atomPos "declared_embargo" OptionAgent.None
 
   -- Rule 1: Default delivery obligation (Priority 10)
   let rDefault : Rule := {
@@ -79,10 +80,10 @@ def showcase1 : IO Unit := do
   }
 
   -- Rule 2: Force Majeure exception (Priority 20, higher rank)
-  -- Conditioned on an empirical boundary fact: Embargo signal is verified (T)
+  -- Conditioned on an empirical boundary action: Embargo signal is verified (T)
   let rForceMajeureActive : Rule := {
     id := "Clause_22.1_ForceMajeure", priority := Priority.fin 20,
-    elements := [Element.RequireFact M3.T M3.T], modality := Modality.Duty,
+    elements := [Element.RequireAction actEmbargo M3.T M3.T], modality := Modality.Duty,
     action := actDeliver, obligor := Agent.Provider, obligee := Agent.Client,
     consequence := M3.F
   }
@@ -134,6 +135,7 @@ def showcase2 : IO Unit := do
 
   let actRent    := Action.atomPos "pay_rent" OptionAgent.None
   let actPenalty := Action.atomPos "pay_penalty" OptionAgent.None
+  let actDefault := Action.atomPos "rent_default" OptionAgent.None
 
   -- Rule 1: Primary duty to pay rent (Priority 10)
   let rPrimary : Rule := {
@@ -145,7 +147,7 @@ def showcase2 : IO Unit := do
   -- Rule 2: Secondary remedial duty to pay penalty upon default fact (Priority 20, distinct rank)
   let rRemedial : Rule := {
     id := "Lease_Clause_18_Penalty", priority := Priority.fin 20,
-    elements := [Element.RequireFact M3.T M3.T], -- Breach event verified
+    elements := [Element.RequireAction actDefault M3.T M3.T], -- Breach event verified
     modality := Modality.Duty, action := actPenalty, obligor := Agent.Alice,
     obligee := Agent.Bob, consequence := M3.T
   }
@@ -198,12 +200,13 @@ def showcase3 : IO Unit := do
   IO.println hr
 
   let actImport := Action.atomPos "import_specimen" OptionAgent.None
+  let actTest   := Action.atomPos "specimen_dangerous_test" OptionAgent.None
 
-  -- Prohibition: Duty to refrain from importing (~actImport)
+  -- Prohibition: Duty to refrain from importing (negate actImport)
   let rBiosecurity : Rule := {
     id := "Customs_Sec_4", priority := Priority.fin 10,
-    elements := [Element.RequireFact M3.U M3.T], -- Laboratory test is pending (U)!
-    modality := Modality.Duty, action := ~actImport, obligor := Agent.custom "Importer",
+    elements := [Element.RequireAction actTest M3.U M3.T], -- Laboratory test is pending (U)!
+    modality := Modality.Duty, action := negate actImport, obligor := Agent.custom "Importer",
     obligee := Agent.custom "Customs", consequence := M3.T
   }
 
@@ -216,7 +219,7 @@ def showcase3 : IO Unit := do
     IO.println s!"Validation failed unexpectedly:\n{fmtValidationError err}"
   | Except.ok () =>
     IO.println s!"STATUS: Jurisdiction verified (JurisdictionIsWellFormed = {JurisdictionIsWellFormed jurCustoms})."
-    let res := Duty (~actImport) (Agent.custom "Importer") (Agent.custom "Customs") jurCustoms
+    let res := Duty (negate actImport) (Agent.custom "Importer") (Agent.custom "Customs") jurCustoms
     IO.println s!"Duty to Refrain from Import: {fmtM3 res}"
     IO.println "EXPLANATION: While scientific facts remain in the penumbra (U), H-KM3"
     IO.println "skeptically suspends detachment to 'U', avoiding ungrounded legal liability.\n"
@@ -251,11 +254,12 @@ def showcase4 : IO Unit := do
   IO.println hr
 
   let actTerminate := Action.atomPos "terminate_contract" OptionAgent.None
+  let actBreach    := Action.atomPos "material_breach" OptionAgent.None
 
   -- Power Rule: Client may terminate IF Provider is in material breach
   let rPowerCompliant : Rule := {
     id := "MSA_Clause_14.2", priority := Priority.fin 50,
-    elements := [Element.RequireFact M3.F M3.T], -- Fact: Provider is compliant (signal = F)!
+    elements := [Element.RequireAction actBreach M3.F M3.T], -- Fact: Provider is compliant (signal = F)!
     modality := Modality.Power, action := actTerminate, obligor := Agent.Client,
     obligee := Agent.Provider, consequence := M3.T
   }
@@ -345,9 +349,9 @@ def showcase5 : IO Unit := do
   Two commercial developers draft cross-covenants for a joint venture:
     - Rule 1: Developer A has a duty to Build, conditioned on Developer B's Easement (Rule 2).
     - Rule 2: Developer B has an unconditional duty to grant an Easement.
-    - Rule 4: An emergency stop-notice forbidding Building (~Build), defeating Rule 1,
+    - Rule 4: An emergency stop-notice forbidding Building (negate Build), defeating Rule 1,
               conditioned on the Easement being active.
-    - Rule 3: An override revoking the Easement (~Easement), defeating Rule 2,
+    - Rule 3: An override revoking the Easement (negate Easement), defeating Rule 2,
               conditioned on the duty to Build being active!
 
   THE PATHOLOGY:
@@ -384,18 +388,18 @@ def showcase6 : IO Unit := do
     modality := Modality.Duty, action := actEasement, obligor := Agent.Bob,
     obligee := Agent.Alice, consequence := M3.T
   }
-  -- Rule 3: Revoke Easement (~actEasement, Priority 22). Defeats Rule 2 (22 > 12)! Conditioned on Rule 1!
+  -- Rule 3: Revoke Easement (negate actEasement, Priority 22). Defeats Rule 2 (22 > 12)! Conditioned on Rule 1!
   let r3 : Rule := {
     id := "Rule_3_OverrideEasement", priority := Priority.fin 22,
     elements := [Element.RequireDuty actBuild Agent.Alice Agent.Bob M3.T],
-    modality := Modality.Duty, action := ~actEasement, obligor := Agent.Bob,
+    modality := Modality.Duty, action := negate actEasement, obligor := Agent.Bob,
     obligee := Agent.Alice, consequence := M3.T
   }
-  -- Rule 4: Stop-Notice (~actBuild, Priority 20). Defeats Rule 1 (20 > 10)! Conditioned on Rule 2!
+  -- Rule 4: Stop-Notice (negate actBuild, Priority 20). Defeats Rule 1 (20 > 10)! Conditioned on Rule 2!
   let r4 : Rule := {
     id := "Rule_4_StopNotice", priority := Priority.fin 20,
     elements := [Element.RequireDuty actEasement Agent.Bob Agent.Alice M3.T],
-    modality := Modality.Duty, action := ~actBuild, obligor := Agent.Alice,
+    modality := Modality.Duty, action := negate actBuild, obligor := Agent.Alice,
     obligee := Agent.Bob, consequence := M3.T
   }
 
@@ -458,7 +462,7 @@ def showcase7 : IO Unit := do
   }
   let rForbear : Rule := {
     id := "Clause_2_MustNotPay", priority := Priority.fin 10, elements := [],
-    modality := Modality.Duty, action := ~actPay, obligor := Agent.Client,
+    modality := Modality.Duty, action := negate actPay, obligor := Agent.Client,
     obligee := Agent.Provider, consequence := M3.T
   }
 
