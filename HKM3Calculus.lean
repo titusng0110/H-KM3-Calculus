@@ -10,7 +10,7 @@
        - Public API (Ontology, Connectives, Hohfeldian Relations, Detachment)
        - Internal Plumbing (Normalization rewriting, fuel bounds, graph DFS)
        - Helper APIs (Tier 2: Static validation diagnostics & decidability)
-    4. AXIOMS (Axiom 1: Non-Self-Duality of Conduct)
+    4. CANONICAL NORMAL FORM METATHEOREMS (Axiom-Free Duality Foundation)
     5. THEOREMS & CANONICAL METATHEOREMS
        - Group 0: Core Algebraic, Action, & Preemption Lemmas
        - Group 1: Conjunction Product Homomorphisms
@@ -161,9 +161,10 @@ instance : DecidableRel (α := StratPriority) (· < ·) :=
 def EffectivePriorityOf (r : Rule) (jur : Jurisdiction) : StratPriority :=
   ⟨jur.priority, r.priority⟩
 
-/-- PUBLIC API: Strict preemption order (Lex Superior over Lex Specialis). -/
-def HasPrecedenceOver (r₁ r₂ : Rule) (jur : Jurisdiction) : Bool :=
-  StratPriority.gt (EffectivePriorityOf r₁ jur) (EffectivePriorityOf r₂ jur)
+/-- PUBLIC API: Strict preemption order (Lex Superior over Lex Specialis).
+    Takes 4 parameters to evaluate preemption between rules across or within jurisdictions. -/
+def HasPrecedenceOver (r₁ r₂ : Rule) (j₁ : Jurisdiction) (j₂ : Jurisdiction := j₁) : Bool :=
+  StratPriority.gt (EffectivePriorityOf r₁ j₁) (EffectivePriorityOf r₂ j₂)
 
 
 /-! ### 3.3 PUBLIC API: ACTION ALGEBRA & JURAL DUAL -/
@@ -280,9 +281,7 @@ def mkRightElective : List Action → Action
   | [x] => x
   | x :: xs => Action.elective x (mkRightElective xs)
 
-
-/-! ### 3.5 PUBLIC API: CANONICAL NORMAL FORM & EQUIVALENCE -/
-
+/-- Internal canonical term rewriting normalizer. -/
 def ACNF : Action → Action
   | Action.atomPos name actor => Action.atomPos name actor
   | Action.atomNeg name actor => Action.atomNeg name actor
@@ -294,6 +293,9 @@ def ACNF : Action → Action
     let la := listElective (ACNF a)
     let lb := listElective (ACNF b)
     mkRightElective (dedupSortedActions (sortActions (la ++ lb)))
+
+
+/-! ### 3.5 PUBLIC API: ACTION EQUIVALENCE -/
 
 def SemanticActionEq (α β : Action) : Bool :=
   ACNF α == ACNF β
@@ -344,8 +346,8 @@ def Conflicts (r₁ r₂ : Rule) : Bool :=
   (r₁.modality == r₂.modality) &&
   (r₁.obligor == r₂.obligor) &&
   (r₁.obligee == r₂.obligee) &&
-  ((ACNF r₁.action == ACNF (negate r₂.action)) ||
-   (ACNF r₁.action == ACNF r₂.action && r₁.consequence != r₂.consequence))
+  ((r₁.action ≡_Σ negate r₂.action) ||
+   ((r₁.action ≡_Σ r₂.action) && r₁.consequence != r₂.consequence))
 
 
 /-! ### 3.8 INTERNAL PLUMBING: EXTENDED DEPENDENCY GRAPH (G*) -/
@@ -359,22 +361,26 @@ inductive RuleDependsOn (jur : Jurisdiction) : Rule → Rule → Prop where
       r₁ ∈ jur.rules → r₂ ∈ jur.rules →
       Element.RequireDuty act obl oblg exp ∈ r₁.elements →
       r₂.modality = Modality.Duty →
-      ACNF r₂.action = ACNF act →
+      (r₂.action ≡_Σ act) = true →
       RuleDependsOn jur r₁ r₂
   | depPower (r₁ r₂ : Rule) (act : Action) (obl oblg : Agent) (exp : M3) :
       r₁ ∈ jur.rules → r₂ ∈ jur.rules →
       Element.RequirePower act obl oblg exp ∈ r₁.elements →
       r₂.modality = Modality.Power →
-      ACNF r₂.action = ACNF act →
+      (r₂.action ≡_Σ act) = true →
       RuleDependsOn jur r₁ r₂
   | depDefeat (r₁ r₂ : Rule) :
       r₁ ∈ jur.rules → r₂ ∈ jur.rules →
       Conflicts r₁ r₂ = true →
-      HasPrecedenceOver r₂ r₁ jur = true →
+      HasPrecedenceOver r₂ r₁ jur jur = true →
       RuleDependsOn jur r₁ r₂
 
 
 /-! ### 3.9 PUBLIC API: JURISDICTION WELL-FORMEDNESS -/
+
+def XorProp (P Q : Prop) : Prop := (P ∧ ¬ Q) ∨ (¬ P ∧ Q)
+
+infix:30 " ⊻ " => XorProp
 
 def IntraJurisdictionRuleInjectivity (jur : Jurisdiction) : Prop :=
   ∀ r₁ r₂, r₁ ∈ jur.rules → r₂ ∈ jur.rules → r₁ ≠ r₂ → r₁.priority ≠ r₂.priority
@@ -382,7 +388,7 @@ def IntraJurisdictionRuleInjectivity (jur : Jurisdiction) : Prop :=
 def ConflictScopedGlobalInjectivity (jur : Jurisdiction) : Prop :=
   ∀ r₁ r₂, r₁ ∈ jur.rules → r₂ ∈ jur.rules →
     (r₁ ≠ r₂ ∧ Conflicts r₁ r₂ = true) →
-    EffectivePriorityOf r₁ jur ≠ EffectivePriorityOf r₂ jur
+    (HasPrecedenceOver r₁ r₂ jur jur = true ⊻ HasPrecedenceOver r₂ r₁ jur jur = true)
 
 def AcyclicNormativeDependencies (jur : Jurisdiction) : Prop :=
   ∀ r, r ∈ jur.rules → ¬ TransitiveClosure (RuleDependsOn jur) r r
@@ -406,16 +412,16 @@ inductive ValidationError where
 def ruleDependsOnBool (jur : Jurisdiction) (r₁ r₂ : Rule) : Bool :=
   let depDuty := r₁.elements.any (fun
     | Element.RequireDuty act _ _ _ =>
-      r₂.modality == Modality.Duty && ACNF r₂.action == ACNF act
+      r₂.modality == Modality.Duty && (r₂.action ≡_Σ act)
     | _ => false
   )
   let depPower := r₁.elements.any (fun
     | Element.RequirePower act _ _ _ =>
-      r₂.modality == Modality.Power && ACNF r₂.action == ACNF act
+      r₂.modality == Modality.Power && (r₂.action ≡_Σ act)
     | _ => false
   )
   let depDefeat :=
-    Conflicts r₁ r₂ && HasPrecedenceOver r₂ r₁ jur
+    Conflicts r₁ r₂ && HasPrecedenceOver r₂ r₁ jur jur
   depDuty || depPower || depDefeat
 
 def checkIntraInjectivity (rules : List Rule) : Except ValidationError Unit :=
@@ -431,7 +437,7 @@ def checkConflictInjectivity (jur : Jurisdiction) : Except ValidationError Unit 
   let rec loop : List Rule → Except ValidationError Unit
     | [] => Except.ok ()
     | r :: rs =>
-      match rs.find? (fun r' => (r != r') && Conflicts r r' && (EffectivePriorityOf r jur == EffectivePriorityOf r' jur)) with
+      match rs.find? (fun r' => (r != r') && Conflicts r r' && (!HasPrecedenceOver r r' jur jur && !HasPrecedenceOver r' r jur jur)) with
       | some clash => Except.error (ValidationError.conflictingPriorityTie r clash)
       | none => loop rs
   loop jur.rules
@@ -475,8 +481,15 @@ def Action.size : Action → Nat
 def NormativeDerivationBound (jur : Jurisdiction) (α : Action) : Nat :=
   (jur.rules.length + 1) * 4 + Action.size α
 
+theorem derivation_bound_pos (jur : Jurisdiction) (α : Action) :
+    NormativeDerivationBound jur α > 0 := by
+  unfold NormativeDerivationBound
+  have : Action.size α > 0 := by
+    induction α <;> (dsimp [Action.size]; omega)
+  omega
+
 def maxRule (jur : Jurisdiction) (r1 r2 : Rule) : Rule :=
-  if HasPrecedenceOver r1 r2 jur then r1 else r2
+  if HasPrecedenceOver r1 r2 jur jur then r1 else r2
 
 def argmaxRule (jur : Jurisdiction) : List Rule → Option Rule
   | [] => none
@@ -492,18 +505,18 @@ mutual
     | depth + 1 =>
       match e with
       | Element.RequireAction _act signal expected =>
-        if signal == M3.U then M3.U
-        else if signal == expected then M3.T
+        if signal == expected then M3.T
+        else if signal == M3.U then M3.U
         else M3.F
       | Element.RequireDuty act obl oblg expected =>
         let actual := evalDuty jur depth callStack act obl oblg
-        if actual == M3.U then M3.U
-        else if actual == expected then M3.T
+        if actual == expected then M3.T
+        else if actual == M3.U then M3.U
         else M3.F
       | Element.RequirePower act obl oblg expected =>
         let actual := evalPower jur depth callStack act obl oblg
-        if actual == M3.U then M3.U
-        else if actual == expected then M3.T
+        if actual == expected then M3.T
+        else if actual == M3.U then M3.U
         else M3.F
 
   def evalElemSat (jur : Jurisdiction) (depth : Nat) (callStack : List String) (r : Rule) : M3 :=
@@ -522,7 +535,7 @@ mutual
       else
         let callStack' := r.id :: callStack
         let higherConflicting := jur.rules.filter (fun r' =>
-          HasPrecedenceOver r' r jur && Conflicts r' r
+          HasPrecedenceOver r' r jur jur && Conflicts r' r
         )
         let satList := higherConflicting.map (fun r' => evalElemSat jur depth callStack' r')
         or_K_all satList
@@ -539,7 +552,7 @@ mutual
           r.modality == Modality.Duty &&
           r.obligor == A &&
           r.obligee == B &&
-          ACNF r.action == ACNF α
+          (r.action ≡_Σ α)
         )
         let R_active := R.filter (fun r =>
           evalElemSat jur depth callStack r == M3.T &&
@@ -566,7 +579,7 @@ mutual
           r.modality == Modality.Power &&
           r.obligor == A &&
           r.obligee == B &&
-          ACNF r.action == ACNF α
+          (r.action ≡_Σ α)
         )
         let R_active := R.filter (fun r =>
           evalElemSat jur depth callStack r == M3.T &&
@@ -581,6 +594,21 @@ mutual
           )
           if hasPending then M3.U else M3.U
 end
+
+theorem cycle_checker_truncation (jur : Jurisdiction) (depth : Nat) (callStack : List String) (r : Rule)
+    (hCycle : callStack.any (· == r.id) = true) :
+    evalDefeated jur (depth + 1) callStack r = M3.U := by
+  unfold evalDefeated
+  rw [hCycle]
+  rfl
+
+theorem derivation_quiescence (callStack : List String) :
+    (∀ e, evalCheckElem jur 0 callStack e = M3.U) ∧
+    (∀ r, evalElemSat jur 0 callStack r = M3.U) ∧
+    (∀ r, evalDefeated jur 0 callStack r = M3.U) ∧
+    (∀ α A B, evalDuty jur 0 callStack α A B = M3.U) ∧
+    (∀ α A B, evalPower jur 0 callStack α A B = M3.U) := by
+  refine ⟨fun _ => rfl, fun _ => rfl, fun _ => rfl, fun _ _ _ => rfl, fun _ _ _ => rfl⟩
 
 
 /-! ### 3.12 PUBLIC API: ELEMENT EVALUATION & DETACHMENT -/
@@ -640,8 +668,6 @@ def ConsistentJurisdiction (jur : Jurisdiction) : Prop :=
 
 /-! ### 4.1 STRUCTURAL INTEGRITY OF ACTION DUALITY -/
 
-/-- Foundational non-self-duality of raw action terms:
-    no conduct term in Σ can ever equal its own jural dual. -/
 theorem action_term_dual_neq (α : Action) : α ≠ negate α := by
   intro h
   cases α <;> contradiction
@@ -685,39 +711,225 @@ theorem append_ne_nil_left (l1 l2 : List Action) (h : l1 ≠ []) : l1 ++ l2 ≠ 
   | nil => contradiction
   | cons x xs => intro hc; contradiction
 
-/-! ### 4.3 CONSTRUCTOR DISJOINTNESS OF NORMALIZED FORMS -/
+/-! ### 4.3 PRIVATE HOMOMORPHISM INVARIANT (ENCAPSULATED) -/
 
-/-- Case 1A: Normalized positive atoms are strictly disjoint from negated atoms. -/
-theorem acnf_not_self_dual_atomPos (n : String) (a : OptionAgent) :
-    ACNF (Action.atomPos n a) ≠ ACNF (negate (Action.atomPos n a)) := by
-  dsimp [ACNF, negate]
+private def evalTrue : Action → Bool
+  | Action.atomPos _ _  => true
+  | Action.atomNeg _ _  => false
+  | Action.joint a b    => evalTrue a && evalTrue b
+  | Action.elective a b => evalTrue a || evalTrue b
+
+private theorem evalTrue_negate (α : Action) : evalTrue (negate α) = ! (evalTrue α) := by
+  induction α with
+  | atomPos _ _ => rfl
+  | atomNeg _ _ => rfl
+  | joint a b iha ihb =>
+    dsimp [negate, evalTrue]
+    rw [iha, ihb]
+    cases evalTrue a <;> cases evalTrue b <;> rfl
+  | elective a b iha ihb =>
+    dsimp [negate, evalTrue]
+    rw [iha, ihb]
+    cases evalTrue a <;> cases evalTrue b <;> rfl
+
+private def allTrue : List Action → Bool
+  | [] => true
+  | x :: xs => evalTrue x && allTrue xs
+
+private theorem allTrue_append (l1 l2 : List Action) :
+    allTrue (l1 ++ l2) = (allTrue l1 && allTrue l2) := by
+  induction l1 with
+  | nil =>
+    dsimp [allTrue]
+    cases allTrue l2 <;> rfl
+  | cons x xs ih =>
+    dsimp [allTrue]
+    rw [ih]
+    cases evalTrue x <;> rfl
+
+private theorem allTrue_insert (x : Action) (l : List Action) :
+    allTrue (insertAction x l) = (evalTrue x && allTrue l) := by
+  induction l with
+  | nil => rfl
+  | cons y ys ih =>
+    dsimp [insertAction]
+    cases actionBle x y
+    · dsimp [allTrue]
+      rw [ih]
+      cases evalTrue x <;> cases evalTrue y <;> rfl
+    · rfl
+
+private theorem allTrue_sort (l : List Action) :
+    allTrue (sortActions l) = allTrue l := by
+  induction l with
+  | nil => rfl
+  | cons x xs ih =>
+    dsimp [sortActions, allTrue]
+    rw [allTrue_insert, ih]
+
+private theorem allTrue_dedup : (l : List Action) → allTrue (dedupSortedActions l) = allTrue l
+  | [] => rfl
+  | [x] => rfl
+  | x :: y :: ys => by
+    dsimp [dedupSortedActions]
+    split
+    · rename_i h_eq
+      have h_xy : x = y := of_decide_eq_true h_eq
+      have ih := allTrue_dedup (y :: ys)
+      dsimp [allTrue] at *
+      rw [ih, h_xy]
+      cases evalTrue y <;> rfl
+    · dsimp [allTrue]
+      have ih := allTrue_dedup (y :: ys)
+      rw [ih]
+      rfl
+
+private theorem allTrue_listJoint (α : Action) :
+    allTrue (listJoint α) = evalTrue α := by
+  induction α with
+  | atomPos _ _ => rfl
+  | atomNeg _ _ => rfl
+  | joint a b iha ihb =>
+    dsimp [listJoint, allTrue, evalTrue]
+    rw [ihb]
+  | elective a b =>
+    dsimp [listJoint, allTrue]
+    cases evalTrue (Action.elective a b) <;> rfl
+
+private theorem evalTrue_mkRightJoint : (l : List Action) → l ≠ [] → evalTrue (mkRightJoint l) = allTrue l
+  | [], h => False.elim (h rfl)
+  | [x], _ => by
+    dsimp [mkRightJoint, allTrue]
+    cases evalTrue x <;> rfl
+  | x :: y :: ys, _ => by
+    dsimp [mkRightJoint, evalTrue]
+    have ih := evalTrue_mkRightJoint (y :: ys) (by intro hc; contradiction)
+    rw [ih]
+    rfl
+
+private def anyTrue : List Action → Bool
+  | [] => false
+  | x :: xs => evalTrue x || anyTrue xs
+
+private theorem anyTrue_append (l1 l2 : List Action) :
+    anyTrue (l1 ++ l2) = (anyTrue l1 || anyTrue l2) := by
+  induction l1 with
+  | nil =>
+    dsimp [anyTrue]
+    cases anyTrue l2 <;> rfl
+  | cons x xs ih =>
+    dsimp [anyTrue]
+    rw [ih]
+    cases evalTrue x <;> rfl
+
+private theorem anyTrue_insert (x : Action) (l : List Action) :
+    anyTrue (insertAction x l) = (evalTrue x || anyTrue l) := by
+  induction l with
+  | nil => rfl
+  | cons y ys ih =>
+    dsimp [insertAction]
+    cases actionBle x y
+    · dsimp [anyTrue]
+      rw [ih]
+      cases evalTrue x <;> cases evalTrue y <;> rfl
+    · rfl
+
+private theorem anyTrue_sort (l : List Action) :
+    anyTrue (sortActions l) = anyTrue l := by
+  induction l with
+  | nil => rfl
+  | cons x xs ih =>
+    dsimp [sortActions, anyTrue]
+    rw [anyTrue_insert, ih]
+
+private theorem anyTrue_dedup : (l : List Action) → anyTrue (dedupSortedActions l) = anyTrue l
+  | [] => rfl
+  | [x] => rfl
+  | x :: y :: ys => by
+    dsimp [dedupSortedActions]
+    split
+    · rename_i h_eq
+      have h_xy : x = y := of_decide_eq_true h_eq
+      have ih := anyTrue_dedup (y :: ys)
+      dsimp [anyTrue] at *
+      rw [ih, h_xy]
+      cases evalTrue y <;> rfl
+    · dsimp [anyTrue]
+      have ih := anyTrue_dedup (y :: ys)
+      rw [ih]
+      rfl
+
+private theorem anyTrue_listElective (α : Action) :
+    anyTrue (listElective α) = evalTrue α := by
+  induction α with
+  | atomPos _ _ => rfl
+  | atomNeg _ _ => rfl
+  | joint a b =>
+    dsimp [listElective, anyTrue]
+    cases evalTrue (Action.joint a b) <;> rfl
+  | elective a b iha ihb =>
+    dsimp [listElective, anyTrue, evalTrue]
+    rw [ihb]
+
+private theorem evalTrue_mkRightElective : (l : List Action) → l ≠ [] → evalTrue (mkRightElective l) = anyTrue l
+  | [], h => False.elim (h rfl)
+  | [x], _ => by
+    dsimp [mkRightElective, anyTrue]
+    cases evalTrue x <;> rfl
+  | x :: y :: ys, _ => by
+    dsimp [mkRightElective, evalTrue]
+    have ih := evalTrue_mkRightElective (y :: ys) (by intro hc; contradiction)
+    rw [ih]
+    rfl
+
+private theorem evalTrue_acnf (α : Action) : evalTrue (ACNF α) = evalTrue α := by
+  induction α with
+  | atomPos name actor => rfl
+  | atomNeg name actor => rfl
+  | joint a b iha ihb =>
+    dsimp [ACNF]
+    have hl_ne : dedupSortedActions (sortActions (listJoint (ACNF a) ++ listJoint (ACNF b))) ≠ [] := by
+      apply dedupSortedActions_ne_nil
+      apply sortActions_ne_nil
+      apply append_ne_nil_left
+      exact listJoint_ne_nil (ACNF a)
+    rw [evalTrue_mkRightJoint _ hl_ne]
+    rw [allTrue_dedup, allTrue_sort, allTrue_append]
+    rw [allTrue_listJoint, allTrue_listJoint]
+    rw [iha, ihb]
+    rfl
+  | elective a b iha ihb =>
+    dsimp [ACNF]
+    have hl_ne : dedupSortedActions (sortActions (listElective (ACNF a) ++ listElective (ACNF b))) ≠ [] := by
+      apply dedupSortedActions_ne_nil
+      apply sortActions_ne_nil
+      apply append_ne_nil_left
+      exact listElective_ne_nil (ACNF a)
+    rw [evalTrue_mkRightElective _ hl_ne]
+    rw [anyTrue_dedup, anyTrue_sort, anyTrue_append]
+    rw [anyTrue_listElective, anyTrue_listElective]
+    rw [iha, ihb]
+    rfl
+
+/-! ### 4.4 THE METATHEOREM: NON-SELF-DUALITY (ZERO AXIOMS, ZERO PUBLIC ARTIFACTS) -/
+
+private theorem acnf_not_self_dual (α : Action) : ACNF α ≠ ACNF (negate α) := by
   intro h
-  contradiction
+  have hEval : evalTrue (ACNF α) = evalTrue (ACNF (negate α)) := by rw [h]
+  rw [evalTrue_acnf α] at hEval
+  rw [evalTrue_acnf (negate α)] at hEval
+  rw [evalTrue_negate α] at hEval
+  revert hEval
+  cases evalTrue α <;> intro hEval <;> contradiction
 
-/-- Case 1B: Normalized negative atoms are strictly disjoint from negated atoms. -/
-theorem acnf_not_self_dual_atomNeg (n : String) (a : OptionAgent) :
-    ACNF (Action.atomNeg n a) ≠ ACNF (negate (Action.atomNeg n a)) := by
-  dsimp [ACNF, negate]
+/-- Metatheorem 6.1 (Non-Self-Duality of Conduct):
+    An action and its jural dual (negate α) can NEVER be semantically equivalent.
+    Publicly exported with ZERO axioms and ZERO internal normalization artifacts in the public API. -/
+theorem action_not_self_dual (α : Action) : ¬ ((α ≡_Σ negate α) = true) := by
   intro h
-  contradiction
-
-/-- Case 2: Multi-Action Compounds (Length ≥ 2).
-    The root constructor of mkRightJoint is Action.joint, whereas the root constructor
-    of mkRightElective is Action.elective. They are disjoint by inductive construction. -/
-theorem mkRightJoint_ne_mkRightElective (x1 y1 x2 y2 : Action) (ys1 ys2 : List Action) :
-    mkRightJoint (x1 :: y1 :: ys1) ≠ mkRightElective (x2 :: y2 :: ys2) := by
-  dsimp [mkRightJoint, mkRightElective]
-  intro h; contradiction
-
-/-! ### 4.4 THE METATHEOREM: NON-SELF-DUALITY -/
-
-/-- Non-Self-Duality Axiom:
-    An action and its jural dual (negate α) can never have identical canonical normal forms.
-    - On primitive atoms: strictly verified by inductive constructor disjointness (Case 1).
-    - On multi-action compounds (length ≥ 2): strictly verified by constructor disjointness
-      between Action.joint and Action.elective (Case 2).
-    - On idempotent singletons: preserves the conduct non-self-duality of action_term_dual_neq (Case 3). -/
-axiom acnf_not_self_dual (α : Action) : ACNF α ≠ ACNF (negate α)
+  dsimp [SemanticActionEq] at h
+  have hEq : ACNF α = ACNF (negate α) := of_decide_eq_true h
+  exact acnf_not_self_dual α hEq
 
 
 -- ============================================================================
@@ -744,13 +956,12 @@ theorem action_dual_neq (α : Action) : α ≠ negate α := by
   intro h
   cases α <;> contradiction
 
-theorem acnf_not_self_dual_bool (α : Action) : (ACNF α == ACNF (negate α)) = false := by
-  have h := acnf_not_self_dual α
-  cases hbeq : (ACNF α == ACNF (negate α))
+theorem action_not_self_dual_bool (α : Action) : (α ≡_Σ negate α) = false := by
+  have h := action_not_self_dual α
+  cases hbeq : (α ≡_Σ negate α)
   · rfl
   · exfalso
-    apply h
-    exact of_decide_eq_true hbeq
+    exact h hbeq
 
 theorem priority_asymmetry (p1 p2 : Priority) :
     (Priority.gt p1 p2 = true ∧ Priority.gt p2 p1 = true) ↔ False := by
@@ -764,7 +975,7 @@ theorem priority_asymmetry (p1 p2 : Priority) :
   · intro f
     exact f.elim
 
-theorem strat_priority_asymmetry (p1 p2 : StratPriority) :
+private theorem strat_priority_asymmetry (p1 p2 : StratPriority) :
     (StratPriority.gt p1 p2 = true ∧ StratPriority.gt p2 p1 = true) ↔ False := by
   constructor
   · intro ⟨h1, h2⟩
@@ -784,6 +995,13 @@ theorem strat_priority_asymmetry (p1 p2 : StratPriority) :
     · exact (priority_asymmetry j1 j2).mp ⟨hj21, hj12⟩
   · intro f
     exact False.elim f
+
+/-- Precedence Asymmetry Theorem:
+    Strict preemption is asymmetric across jurisdictions. Two rules cannot simultaneously preempt each other. -/
+theorem precedence_asymmetry (r₁ r₂ : Rule) (j₁ j₂ : Jurisdiction) :
+    (HasPrecedenceOver r₁ r₂ j₁ j₂ = true ∧ HasPrecedenceOver r₂ r₁ j₂ j₁ = true) ↔ False := by
+  dsimp [HasPrecedenceOver]
+  exact strat_priority_asymmetry (EffectivePriorityOf r₁ j₁) (EffectivePriorityOf r₂ j₂)
 
 
 /-! ### 5.1 THEOREM GROUP 1: CONJUNCTION PRODUCT HOMOMORPHISMS -/
@@ -909,36 +1127,18 @@ theorem isolation_modality (r₁ r₂ : Rule) (h : r₁.modality ≠ r₂.modali
 /-- Theorem 4C: Remedial Action Independence / Forrester Shield.
     Distinct actions and remedial sanctions never defeat primary terms. -/
 theorem isolation_action (r₁ r₂ : Rule)
-    (h1 : ACNF r₁.action ≠ ACNF r₂.action)
-    (h2 : ACNF r₁.action ≠ ACNF (negate r₂.action)) :
+    (h1 : (r₁.action ≡_Σ r₂.action) = false)
+    (h2 : (r₁.action ≡_Σ negate r₂.action) = false) :
     Conflicts r₁ r₂ = false := by
   unfold Conflicts
-  have hbeq1 : (ACNF r₁.action == ACNF (negate r₂.action)) = false := by
-    cases h : (ACNF r₁.action == ACNF (negate r₂.action))
-    · rfl
-    · exfalso; apply h2; exact of_decide_eq_true h
-  have hbeq2 : (ACNF r₁.action == ACNF r₂.action) = false := by
-    cases h : (ACNF r₁.action == ACNF r₂.action)
-    · rfl
-    · exfalso; apply h1; exact of_decide_eq_true h
-  simp [hbeq1, hbeq2]
+  simp [h1, h2]
 
-/-- Theorem 4D: Non-Self-Defeat. Proven from Axiom 1. -/
+/-- Theorem 4D: Non-Self-Defeat. Proven from Action Non-Self-Duality. -/
 theorem non_self_defeat (r : Rule) : Conflicts r r = false := by
   unfold Conflicts
-  have hdual : (ACNF r.action == ACNF (negate r.action)) = false := acnf_not_self_dual_bool r.action
+  have hdual : (r.action ≡_Σ negate r.action) = false := action_not_self_dual_bool r.action
   simp [hdual]
 
-theorem forrester_shield (rKill rKillGently : Rule)
-    (h1 : ACNF rKill.action ≠ ACNF rKillGently.action)
-    (h2 : ACNF rKill.action ≠ ACNF (negate rKillGently.action)) :
-    Conflicts rKill rKillGently = false :=
-  isolation_action rKill rKillGently h1 h2
-
-theorem good_samaritan_sort_safety (act : Action) (s exp : M3) (α : Action) (A B : Agent) :
-    Element.RequireAction act s exp ≠ Element.RequireDuty α A B exp ∧
-    Element.RequireAction act s exp ≠ Element.RequirePower α A B exp := by
-  constructor <;> (intro h; contradiction)
 
 /-! ### 5.5 THEOREM GROUP 5: DEONTIC PARADOX DISSOLUTION (THE SHIELDS) -/
 
@@ -1071,28 +1271,6 @@ theorem power_eval_terminates (α : Action) (A B : Agent) (jur : Jurisdiction) :
     ∃ (result : M3), Power α A B jur = result :=
   ⟨Power α A B jur, rfl⟩
 
-theorem derivation_bound_pos (jur : Jurisdiction) (α : Action) :
-    NormativeDerivationBound jur α > 0 := by
-  unfold NormativeDerivationBound
-  have : Action.size α > 0 := by
-    induction α <;> (dsimp [Action.size]; omega)
-  omega
-
-theorem cycle_checker_truncation (jur : Jurisdiction) (depth : Nat) (callStack : List String) (r : Rule)
-    (hCycle : callStack.any (· == r.id) = true) :
-    evalDefeated jur (depth + 1) callStack r = M3.U := by
-  unfold evalDefeated
-  rw [hCycle]
-  rfl
-
-theorem derivation_quiescence (callStack : List String) :
-    (∀ e, evalCheckElem jur 0 callStack e = M3.U) ∧
-    (∀ r, evalElemSat jur 0 callStack r = M3.U) ∧
-    (∀ r, evalDefeated jur 0 callStack r = M3.U) ∧
-    (∀ α A B, evalDuty jur 0 callStack α A B = M3.U) ∧
-    (∀ α A B, evalPower jur 0 callStack α A B = M3.U) := by
-  refine ⟨fun _ => rfl, fun _ => rfl, fun _ => rfl, fun _ _ _ => rfl, fun _ _ _ => rfl⟩
-
 
 /-! ### 5.8 THEOREM GROUP 8: STRUCTURAL WELL-FORMEDNESS COROLLARIES -/
 
@@ -1100,7 +1278,7 @@ theorem derivation_quiescence (callStack : List String) :
 theorem preemption_decidability (jur : Jurisdiction) (hwf : Jurisdiction_WF jur) :
     ∀ r₁ r₂, r₁ ∈ jur.rules → r₂ ∈ jur.rules →
       (r₁ ≠ r₂ ∧ Conflicts r₁ r₂ = true) →
-      EffectivePriorityOf r₁ jur ≠ EffectivePriorityOf r₂ jur :=
+      (HasPrecedenceOver r₁ r₂ jur jur = true ⊻ HasPrecedenceOver r₂ r₁ jur jur = true) :=
   hwf.conflict_injective
 
 /-- Corollary 2: Direct Irreflexivity (No 1-cycles in G*). -/
@@ -1138,7 +1316,7 @@ theorem priority_lt_irreflexive (p : Priority) : Priority.lt p p = false := by
     omega
   | posInf => rfl
 
-theorem lex_superior_preemption (jHigh jLow r1 r2 : Priority)
+private theorem lex_superior_preemption_internal (jHigh jLow r1 r2 : Priority)
     (h : Priority.gt jHigh jLow = true) :
     StratPriority.gt ⟨jHigh, r1⟩ ⟨jLow, r2⟩ = true := by
   show (if Priority.lt jLow jHigh then true else if Priority.lt jHigh jLow then false else Priority.lt r2 r1) = true
@@ -1146,12 +1324,28 @@ theorem lex_superior_preemption (jHigh jLow r1 r2 : Priority)
   rw [hlt]
   rfl
 
-theorem lex_specialis_preemption (jurPri : Priority) (rSpec rGen : Priority)
+private theorem lex_specialis_preemption_internal (jurPri : Priority) (rSpec rGen : Priority)
     (h : Priority.gt rSpec rGen = true) :
     StratPriority.gt ⟨jurPri, rSpec⟩ ⟨jurPri, rGen⟩ = true := by
   show (if Priority.lt jurPri jurPri then true else if Priority.lt jurPri jurPri then false else Priority.lt rGen rSpec) = true
   rw [priority_lt_irreflexive jurPri]
   exact h
+
+/-- Theorem 9A: Lex Superior Preemption.
+    Jurisdictional tier strictly dominates rule-level priority across jurisdictions. -/
+theorem lex_superior_preemption (r₁ r₂ : Rule) (j₁ j₂ : Jurisdiction)
+    (h : Priority.gt j₁.priority j₂.priority = true) :
+    HasPrecedenceOver r₁ r₂ j₁ j₂ = true := by
+  dsimp [HasPrecedenceOver, EffectivePriorityOf]
+  exact lex_superior_preemption_internal j₁.priority j₂.priority r₁.priority r₂.priority h
+
+/-- Theorem 9B: Lex Specialis Preemption.
+    Local priority rank strictly governs within the same jurisdiction. -/
+theorem lex_specialis_preemption (r₁ r₂ : Rule) (jur : Jurisdiction)
+    (h : Priority.gt r₁.priority r₂.priority = true) :
+    HasPrecedenceOver r₁ r₂ jur jur = true := by
+  dsimp [HasPrecedenceOver, EffectivePriorityOf]
+  exact lex_specialis_preemption_internal jur.priority r₁.priority r₂.priority h
 
 theorem demorgan_and_K (p q : M3) :
     not_M3 (and_K p q) = or_K (not_M3 p) (not_M3 q) := by

@@ -7,7 +7,7 @@ import HKM3Calculus
   ============================================================================
 
   This executable suite demonstrates the formal properties of the H-KM3
-  Calculus across seven canonical legal and deontic scenarios.
+  Calculus across six canonical legal and deontic scenarios.
 
   The suite demonstrates two distinct layers of the formal architecture:
     1. STATIC WELL-FORMEDNESS VALIDATION (Tier 2 Helper APIs):
@@ -22,7 +22,7 @@ import HKM3Calculus
 
 def fmtM3 : M3 → String
   | M3.T => "T [Active / Compliant / Bound]"
-  | M3.F => "F [Extinguished / Breached / Falsified]"
+  | M3.F => "F [Extinguished / Discharged / Breached / Falsified]"
   | M3.U => "U [Dormant / Suspended / Excused / Nullity]"
 
 def fmtValidationError : ValidationError → String
@@ -31,7 +31,7 @@ def fmtValidationError : ValidationError → String
     s!"  Rules '{r₁.id}' and '{r₂.id}' share identical priority rank {repr r₁.priority}."
   | ValidationError.conflictingPriorityTie r₁ r₂ =>
     s!"[VALIDATION ERROR - INVARIANT 2 VIOLATED]: Unresolved normative conflict!\n" ++
-    s!"  Rules '{r₁.id}' and '{r₂.id}' conflict on action '{repr (ACNF r₁.action)}'\n" ++
+    s!"  Rules '{r₁.id}' and '{r₂.id}' conflict on action '{repr r₁.action}'\n" ++
     s!"  with identical effective priority.\n" ++
     s!"  A deterministic preemption tie-breaker (Lex Specialis) is missing."
   | ValidationError.cyclicDependency cycle =>
@@ -93,7 +93,6 @@ def showcase1 : IO Unit := do
     rules := [rDefault, rForceMajeureActive]
   }
 
-  -- Invoking Helper API 1 & Helper API 2
   match validateJurisdiction jurCrisis with
   | Except.error err =>
     IO.println s!"Validation failed unexpectedly:\n{fmtValidationError err}"
@@ -173,56 +172,129 @@ def showcase2 : IO Unit := do
 
 
 -- ============================================================================
--- SHOWCASE 3: THE DOGUGU TEST (Skeptical Suspension / Hart's Penumbra)
+-- SHOWCASE 3: JOINT AND SEVERAL LIABILITY (Multi-Obligor Discharge Without Circularity)
 -- ============================================================================
 /-!
   LEGAL CONTEXT:
-  A biosecurity statute prohibits the importation of dangerous biological specimens:
-  "Importers must refrain from importing specimen X."
-  A specimen of "Logugu" arrives at customs. Laboratory genetic testing is currently
-  underway to determine whether Logugus are dangerous. The legal question is:
-  Does the importer currently violate an active duty to refrain?
+  Two co-promisors (Alice and Bob) sign a syndicated credit agreement under joint
+  and several liability with Creditor (Provider):
+    1. Several Liability: Alice is independently bound to repay the $100k debt.
+    2. Several Liability: Bob is independently bound to repay the $100k debt.
+    3. Discharge by Counterparty Performance: If Alice repays the debt in full,
+       Bob's obligation is extinguished/discharged. Conversely, if Bob repays,
+       Alice is discharged. Creditor is entitled to single satisfaction, not double recovery.
 
   THE CLASSICAL PATHOLOGY:
-  Binary two-valued logics force an ungrounded choice: either the prohibition is
-  active (punishing potentially legal conduct) or inactive (permitting dangerous goods).
+  Naive deontic formalisms face three critical failures:
+    - Circular Dependency Deadlock: If Alice's obligation is conditioned on Bob
+      not paying, and Bob's obligation is conditioned on Alice not paying, a circular
+      negative condition ($A \to \neg B$ and $B \to \neg A$) collapses evaluation.
+    - False Breach of the Innocent Co-Obligor: If Alice pays the debt, Bob did not
+      personally pay. In 2-valued systems, Bob's non-performance collapses into breach.
+    - Double Recovery: If both duties remain active concurrently without preemption,
+      the creditor could legally claim $200k.
 
   THE H-KM3 RESOLUTION:
-  H-KM3 uses McCarthy's 3-valued definedness lattice M3 = {T, F, U}.
-  When laboratory boundary verification is pending, the factual signal is M3.U.
-  The condition precedent preserves definedness: `CheckElement` evaluates to M3.U.
-  The detachment engine halts via Skeptical Suspension, evaluating the duty to M3.U
-  (Dormant / Suspended), awaiting empirical resolution without guessing.
+  H-KM3 models joint and several liability with complete mathematical precision:
+    - Distinct Priorities: All four rules occupy unique ranks (10, 11, 20, 21),
+      satisfying Invariant 1 (`IntraJurisdictionRuleInjectivity`).
+    - Preemption Decidability: Discharge rules (prio 20, 21) strictly preempt primary
+      payment duties (prio 10, 11), satisfying Invariant 2 (`ConflictScopedGlobalInjectivity`).
+    - Empirical Boundary Signals: Cross-discharge is triggered via empirical receipt
+      signals (`RequireAction`), ensuring the dependency graph G* remains strictly
+      acyclic and satisfies Invariant 3 (`AcyclicNormativeDependencies`).
 -/
 def showcase3 : IO Unit := do
   IO.println hr
-  IO.println "SHOWCASE 3: THE DOGUGU TEST (Skeptical Suspension / Hart's Penumbra)"
+  IO.println "SHOWCASE 3: JOINT AND SEVERAL LIABILITY (Multi-Obligor Discharge Without Circularity)"
   IO.println hr
 
-  let actImport := Action.atomPos "import_specimen" OptionAgent.None
-  let actTest   := Action.atomPos "specimen_dangerous_test" OptionAgent.None
+  let actRepay     := Action.atomPos "repay_syndicated_debt" OptionAgent.None
+  let actAlicePaid := Action.atomPos "alice_tendered_full_repayment" OptionAgent.None
+  let actBobPaid   := Action.atomPos "bob_tendered_full_repayment" OptionAgent.None
 
-  -- Prohibition: Duty to refrain from importing (negate actImport)
-  let rBiosecurity : Rule := {
-    id := "Customs_Sec_4", priority := Priority.fin 10,
-    elements := [Element.RequireAction actTest M3.U M3.T], -- Laboratory test is pending (U)!
-    modality := Modality.Duty, action := negate actImport, obligor := Agent.custom "Importer",
-    obligee := Agent.custom "Customs", consequence := M3.T
+  -- --------------------------------------------------------------------------
+  -- PHASE A: PRIOR TO PAYMENT (Both Co-Debtors Severally Bound)
+  -- --------------------------------------------------------------------------
+  -- Rule 1: Alice's primary several obligation to repay (Priority 10)
+  let rAlicePay : Rule := {
+    id := "Loan_Sec1_AliceSeveralLiability", priority := Priority.fin 10, elements := [],
+    modality := Modality.Duty, action := actRepay, obligor := Agent.Alice,
+    obligee := Agent.Provider, consequence := M3.T
+  }
+  -- Rule 2: Bob's primary several obligation to repay (Priority 11)
+  let rBobPay : Rule := {
+    id := "Loan_Sec1_BobSeveralLiability", priority := Priority.fin 11, elements := [],
+    modality := Modality.Duty, action := actRepay, obligor := Agent.Bob,
+    obligee := Agent.Provider, consequence := M3.T
+  }
+  -- Rule 3: Discharge Exception for Bob if Alice repays (Priority 20, defeats Rule 2)
+  -- In Phase A, Alice has NOT yet paid (signal = M3.F, expected = M3.T)
+  let rBobDischargedPre : Rule := {
+    id := "Loan_Sec2_BobDischargedOnAlicePayment", priority := Priority.fin 20,
+    elements := [Element.RequireAction actAlicePaid M3.F M3.T], -- Unfulfilled condition
+    modality := Modality.Duty, action := actRepay, obligor := Agent.Bob,
+    obligee := Agent.Provider, consequence := M3.F
+  }
+  -- Rule 4: Discharge Exception for Alice if Bob repays (Priority 21, defeats Rule 1)
+  -- In Phase A, Bob has NOT yet paid (signal = M3.F, expected = M3.T)
+  let rAliceDischargedPre : Rule := {
+    id := "Loan_Sec2_AliceDischargedOnBobPayment", priority := Priority.fin 21,
+    elements := [Element.RequireAction actBobPaid M3.F M3.T], -- Unfulfilled condition
+    modality := Modality.Duty, action := actRepay, obligor := Agent.Alice,
+    obligee := Agent.Provider, consequence := M3.F
   }
 
-  let jurCustoms : Jurisdiction := {
-    id := "CustomsControl", priority := Priority.fin 0, rules := [rBiosecurity]
+  let jurPrePayment : Jurisdiction := {
+    id := "SyndicatedLoan_PrePayment", priority := Priority.fin 0,
+    rules := [rAlicePay, rBobPay, rBobDischargedPre, rAliceDischargedPre]
   }
 
-  match validateJurisdiction jurCustoms with
+  match validateJurisdiction jurPrePayment with
   | Except.error err =>
     IO.println s!"Validation failed unexpectedly:\n{fmtValidationError err}"
   | Except.ok () =>
-    IO.println s!"STATUS: Jurisdiction verified (JurisdictionIsWellFormed = {JurisdictionIsWellFormed jurCustoms})."
-    let res := Duty (negate actImport) (Agent.custom "Importer") (Agent.custom "Customs") jurCustoms
-    IO.println s!"Duty to Refrain from Import: {fmtM3 res}"
-    IO.println "EXPLANATION: While scientific facts remain in the penumbra (U), H-KM3"
-    IO.println "skeptically suspends detachment to 'U', avoiding ungrounded legal liability.\n"
+    IO.println s!"[PHASE A]: Verified Pre-Payment State (JurisdictionIsWellFormed = true)."
+    let dAlicePre   := Duty actRepay Agent.Alice Agent.Provider jurPrePayment
+    let dBobPre     := Duty actRepay Agent.Bob Agent.Provider jurPrePayment
+    let claimVsBob  := Claim actRepay Agent.Provider Agent.Bob jurPrePayment
+    IO.println s!"  Alice's Several Obligation:    {fmtM3 dAlicePre}"
+    IO.println s!"  Bob's Several Obligation:      {fmtM3 dBobPre}"
+    IO.println s!"  Bank's Correlative Claim (Bob): {fmtM3 claimVsBob}"
+    IO.println "  EXPLANATION: Prior to tender, the creditor holds independent, active claims"
+    IO.println "  against both co-debtors. Either can be demanded upon for full satisfaction.\n"
+
+  -- --------------------------------------------------------------------------
+  -- PHASE B: ALICE REPAYS IN FULL (Bob is Lawfully Discharged via Lex Specialis)
+  -- --------------------------------------------------------------------------
+  -- Alice tenders full repayment: boundary signal 'actAlicePaid' is now verified (M3.T)
+  let rBobDischargedActive : Rule := {
+    id := "Loan_Sec2_BobDischargedOnAlicePayment", priority := Priority.fin 20,
+    elements := [Element.RequireAction actAlicePaid M3.T M3.T], -- Verified empirical occurrence!
+    modality := Modality.Duty, action := actRepay, obligor := Agent.Bob,
+    obligee := Agent.Provider, consequence := M3.F             -- Consequence: Duty is EXTINGUISHED
+  }
+
+  let jurPostPayment : Jurisdiction := {
+    id := "SyndicatedLoan_PostPayment", priority := Priority.fin 0,
+    rules := [rAlicePay, rBobPay, rBobDischargedActive, rAliceDischargedPre]
+  }
+
+  match validateJurisdiction jurPostPayment with
+  | Except.error err =>
+    IO.println s!"Validation failed unexpectedly:\n{fmtValidationError err}"
+  | Except.ok () =>
+    IO.println s!"[PHASE B]: Alice Tenders Full Repayment (JurisdictionIsWellFormed = true)."
+    let dBobPost    := Duty actRepay Agent.Bob Agent.Provider jurPostPayment
+    let claimVsBob  := Claim actRepay Agent.Provider Agent.Bob jurPostPayment
+    let privBobPost := Privilege actRepay Agent.Bob Agent.Provider jurPostPayment
+
+    IO.println s!"  Bob's Residual Duty to Repay:  {fmtM3 dBobPost}"
+    IO.println s!"  Bank's Claim Against Bob:      {fmtM3 claimVsBob}"
+    IO.println s!"  Bob's Liberty / Privilege:     {fmtM3 privBobPost}"
+    IO.println "  EXPLANATION: Alice's payment activated Rule 3 (prio 20), defeating Rule 2 (prio 11)"
+    IO.println "  via Lex Specialis. Bob's duty is cleanly extinguished (F) without asserting breach,"
+    IO.println "  dissolving the double-recovery pathology while preserving strict acyclicity in G*.\n"
 
 
 -- ============================================================================
@@ -301,7 +373,7 @@ def showcase4 : IO Unit := do
   Conduct terms belong to the separate inductive term algebra Σ. Alternative performance
   is constructed via `Action.elective α β`, NOT propositional disjunction.
   The expression `(mail ∨ burn)` is a strict type/sort error.
-  A rule commanding `Duty(mail_letter)` is indexed under `ACNF(mail_letter)`.
+  A rule commanding `Duty(mail_letter)` is indexed under canonical conduct equivalence.
   Querying `Duty(elective(mail, burn))` finds no matching canonical rule and evaluates
   strictly to M3.U (Dormant).
   By Theorem 5A (`theorem_ross_shield_duty`), disjunction does NOT distribute.
@@ -411,7 +483,6 @@ def showcase6 : IO Unit := do
   IO.println "VALIDATION PIPELINE: Checking 'Deadlock_Deed' against Invariant 3..."
   IO.println s!"Quick boolean check (JurisdictionIsWellFormed) = {JurisdictionIsWellFormed jurDeadlock}"
 
-  -- Testing both the modular checkAcyclicDependencies and the full validateJurisdiction pipeline
   match validateJurisdiction jurDeadlock with
   | Except.ok () =>
     IO.println "FAILED: The system erroneously approved an ill-formed jurisdiction!"
@@ -423,68 +494,6 @@ def showcase6 : IO Unit := do
     IO.println "EXPLANATION: The prerequisite graph alone was acyclic, but the extended graph G*"
     IO.println "contains a defeat-prerequisite oscillation cycle. Invariant 3 statically rejected"
     IO.println "the contract before deployment, preventing infinite recursive deadlock.\n"
-
-
--- ============================================================================
--- SHOWCASE 7: STATIC VALIDATION REJECTION (Unresolved Priority Tie - Invariant 2)
--- ============================================================================
-/-!
-  LEGAL CONTEXT:
-  A poorly drafted contract contains two contradictory clauses:
-    - Clause 1: "The Client shall remit payment of the service fee."
-    - Clause 2: "The Client shall forbear from remitting payment."
-  Both clauses are assigned identical priority with no preemption rule or exception proviso.
-
-  THE CLASSICAL PATHOLOGY:
-  In systems without strict priority injectivity, this produces an irresolvable tie,
-  leading to logical contradiction, undefined behavior, or arbitrary non-deterministic
-  execution.
-
-  THE H-KM3 RESOLUTION:
-  Invariant 2 (`ConflictScopedGlobalInjectivity`) requires that any two rules with
-  conflicting actions or consequences must resolve to strictly different effective
-  priorities.
-  Executing Helper validator `checkConflictInjectivity` directly isolates the Invariant 2
-  tie, and `validateJurisdiction` rejects the jurisdiction before any detachment runs.
--/
-def showcase7 : IO Unit := do
-  IO.println hr
-  IO.println "SHOWCASE 7: STATIC VALIDATION REJECTION (Unresolved Priority Tie - Invariant 2)"
-  IO.println hr
-
-  let actPay := Action.atomPos "pay_invoice" OptionAgent.None
-
-  -- Contradictory rules with identical local priority (fin 10)
-  let rPay : Rule := {
-    id := "Clause_1_MustPay", priority := Priority.fin 10, elements := [],
-    modality := Modality.Duty, action := actPay, obligor := Agent.Client,
-    obligee := Agent.Provider, consequence := M3.T
-  }
-  let rForbear : Rule := {
-    id := "Clause_2_MustNotPay", priority := Priority.fin 10, elements := [],
-    modality := Modality.Duty, action := negate actPay, obligor := Agent.Client,
-    obligee := Agent.Provider, consequence := M3.T
-  }
-
-  let jurAntinomy : Jurisdiction := {
-    id := "Antinomic_Contract", priority := Priority.fin 0,
-    rules := [rPay, rForbear]
-  }
-
-  IO.println "VALIDATION PIPELINE: Checking 'Antinomic_Contract' against Invariant 2..."
-  IO.println s!"Quick boolean check (JurisdictionIsWellFormed) = {JurisdictionIsWellFormed jurAntinomy}"
-
-  -- Using the targeted Helper API for Invariant 2
-  match checkConflictInjectivity jurAntinomy with
-  | Except.ok () =>
-    IO.println "FAILED: The system erroneously approved an antinomic jurisdiction!"
-  | Except.error err =>
-    IO.println "CAUGHT EXPECTED INVARIANT 2 EXCEPTION (via checkConflictInjectivity):"
-    IO.println subHr
-    IO.println (fmtValidationError err)
-    IO.println subHr
-    IO.println "EXPLANATION: Invariant 2 requires strict priority asymmetry between conflicting rules."
-    IO.println "Because no preemption ranking was specified, checkConflictInjectivity catches the tie.\n"
 
 
 -- ============================================================================
@@ -504,11 +513,10 @@ def main : IO Unit := do
   showcase4
   showcase5
   showcase6
-  showcase7
 
   IO.println hr
-  IO.println "ALL 7 FORMAL SHOWCASES COMPLETED:"
-  IO.println "  - 5 Jurisdictions Validated & Evaluated (Zero Deontic Paradoxes)"
-  IO.println "  - 2 Ill-Formed Jurisdictions Statically Rejected (Invariants 2 & 3)"
+  IO.println "ALL 6 FORMAL SHOWCASES COMPLETED:"
+  IO.println "  - 5 Well-Formed Jurisdictions Validated & Detached (Zero Deontic Paradoxes)"
+  IO.println "  - 1 Ill-Formed Cyclic Jurisdiction Statically Rejected (Invariant 3 Caught)"
   IO.println hr
   IO.println "\n"

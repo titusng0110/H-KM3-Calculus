@@ -1,0 +1,85 @@
+
+
+##############################################################################
+#      H-KM3: HOHFELDIAN KLEENE-McCARTHY 3-VALUED RELATIONAL CALCULUS        #
+#         Formal Mechanized Proof & Verification Demonstration Suite         #
+##############################################################################
+
+==============================================================================
+SHOWCASE 1: LEX SPECIALIS & DEFEASIBILITY (Force Majeure Preemption)
+==============================================================================
+STATUS: Jurisdiction verified (JurisdictionIsWellFormed = true).
+Evaluated Duty(deliver_microchips): F [Extinguished / Discharged / Breached / Falsified]
+EXPLANATION: The higher-priority exception (prio 20) defeated the default
+rule (prio 10), extinguishing the duty without classical modal collapse.
+
+==============================================================================
+SHOWCASE 2: CONTRARY-TO-DUTY SEPARATION (Chisholm's Paradox Dissolved)
+==============================================================================
+STATUS: Jurisdiction verified (JurisdictionIsWellFormed = true).
+Primary Duty (Pay Rent):       T [Active / Compliant / Bound]
+Secondary Duty (Pay Penalty):   T [Active / Compliant / Bound]
+Bob's Correlative Claim-Right:  T [Active / Compliant / Bound]
+EXPLANATION: Both primary and secondary obligations are simultaneously active.
+Remedial independence ensures secondary sanctions do not defeat primary duties.
+
+==============================================================================
+SHOWCASE 3: JOINT AND SEVERAL LIABILITY (Multi-Obligor Discharge Without Circularity)
+==============================================================================
+[PHASE A]: Verified Pre-Payment State (JurisdictionIsWellFormed = true).
+  Alice's Several Obligation:    T [Active / Compliant / Bound]
+  Bob's Several Obligation:      T [Active / Compliant / Bound]
+  Bank's Correlative Claim (Bob): T [Active / Compliant / Bound]
+  EXPLANATION: Prior to tender, the creditor holds independent, active claims
+  against both co-debtors. Either can be demanded upon for full satisfaction.
+
+[PHASE B]: Alice Tenders Full Repayment (JurisdictionIsWellFormed = true).
+  Bob's Residual Duty to Repay:  F [Extinguished / Discharged / Breached / Falsified]
+  Bank's Claim Against Bob:      F [Extinguished / Discharged / Breached / Falsified]
+  Bob's Liberty / Privilege:     U [Dormant / Suspended / Excused / Nullity]
+  EXPLANATION: Alice's payment activated Rule 3 (prio 20), defeating Rule 2 (prio 11)
+  via Lex Specialis. Bob's duty is cleanly extinguished (F) without asserting breach,
+  dissolving the double-recovery pathology while preserving strict acyclicity in G*.
+
+==============================================================================
+SHOWCASE 4: SECOND-ORDER HOHFELDIAN POWER (Competence & Institutional Nullity)
+==============================================================================
+STATUS: Jurisdiction verified (JurisdictionIsWellFormed = true).
+Client's Legal Power to Terminate: U [Dormant / Suspended / Excused / Nullity]
+Client's Correlative Disability:   U [Dormant / Suspended / Excused / Nullity]
+Provider's Protective Immunity:    U [Dormant / Suspended / Excused / Nullity]
+EXPLANATION: Because Provider is compliant, Client possesses no legal power.
+Any attempted state transition Δ executes as an institutional nullity.
+
+==============================================================================
+SHOWCASE 5: THE ROSS SHIELD (Dissolving Ross's Paradox)
+==============================================================================
+STATUS: Jurisdiction verified (JurisdictionIsWellFormed = true).
+Query 1: Duty(mail_letter)               = T [Active / Compliant / Bound]
+Query 2: Duty(elective(mail, burn))       = U [Dormant / Suspended / Excused / Nullity]
+EXPLANATION: Alternative performance does not weaken disjunctively.
+Alice is bound to mail the letter; the elective term receives zero detachment.
+Ross's Paradox is completely dissolved at the type level.
+
+==============================================================================
+SHOWCASE 6: STATIC VALIDATION REJECTION (The Hidden Loop - Invariant 3)
+==============================================================================
+VALIDATION PIPELINE: Checking 'Deadlock_Deed' against Invariant 3...
+Quick boolean check (JurisdictionIsWellFormed) = false
+CAUGHT EXPECTED VALIDATION EXCEPTION:
+------------------------------------------------------------------------------
+[VALIDATION ERROR - INVARIANT 3 VIOLATED]: Dependency cycle detected in G*!
+  Trace: Rule_1_Build -> Rule_2_Easement -> Rule_3_OverrideEasement -> Rule_1_Build
+  A higher-priority defeat edge feeds back into a prerequisite dependency.
+------------------------------------------------------------------------------
+EXPLANATION: The prerequisite graph alone was acyclic, but the extended graph G*
+contains a defeat-prerequisite oscillation cycle. Invariant 3 statically rejected
+the contract before deployment, preventing infinite recursive deadlock.
+
+==============================================================================
+ALL 6 FORMAL SHOWCASES COMPLETED:
+  - 5 Well-Formed Jurisdictions Validated & Detached (Zero Deontic Paradoxes)
+  - 1 Ill-Formed Cyclic Jurisdiction Statically Rejected (Invariant 3 Caught)
+==============================================================================
+
+
