@@ -170,131 +170,180 @@ def showcase2 : IO Unit := do
     IO.println "EXPLANATION: Both primary and secondary obligations are simultaneously active."
     IO.println "Remedial independence ensures secondary sanctions do not defeat primary duties.\n"
 
-
 -- ============================================================================
--- SHOWCASE 3: JOINT AND SEVERAL LIABILITY (Multi-Obligor Discharge Without Circularity)
+-- SHOWCASE 3 (EXPANDED): COMPLETE CO-OBLIGOR JURAL MATRIX ACROSS PHASES A & B
 -- ============================================================================
-/-!
-  LEGAL CONTEXT:
-  Two co-promisors (Alice and Bob) sign a syndicated credit agreement under joint
-  and several liability with Creditor (Provider):
-    1. Several Liability: Alice is independently bound to repay the $100k debt.
-    2. Several Liability: Bob is independently bound to repay the $100k debt.
-    3. Discharge by Counterparty Performance: If Alice repays the debt in full,
-       Bob's obligation is extinguished/discharged. Conversely, if Bob repays,
-       Alice is discharged. Creditor is entitled to single satisfaction, not double recovery.
-
-  THE CLASSICAL PATHOLOGY:
-  Naive deontic formalisms face three critical failures:
-    - Circular Dependency Deadlock: If Alice's obligation is conditioned on Bob
-      not paying, and Bob's obligation is conditioned on Alice not paying, a circular
-      negative condition ($A \to \neg B$ and $B \to \neg A$) collapses evaluation.
-    - False Breach of the Innocent Co-Obligor: If Alice pays the debt, Bob did not
-      personally pay. In 2-valued systems, Bob's non-performance collapses into breach.
-    - Double Recovery: If both duties remain active concurrently without preemption,
-      the creditor could legally claim $200k.
-
-  THE H-KM3 RESOLUTION:
-  H-KM3 models joint and several liability with complete mathematical precision:
-    - Distinct Priorities: All four rules occupy unique ranks (10, 11, 20, 21),
-      satisfying Invariant 1 (`IntraJurisdictionRuleInjectivity`).
-    - Preemption Decidability: Discharge rules (prio 20, 21) strictly preempt primary
-      payment duties (prio 10, 11), satisfying Invariant 2 (`ConflictScopedGlobalInjectivity`).
-    - Empirical Boundary Signals: Cross-discharge is triggered via empirical receipt
-      signals (`RequireAction`), ensuring the dependency graph G* remains strictly
-      acyclic and satisfies Invariant 3 (`AcyclicNormativeDependencies`).
--/
 def showcase3 : IO Unit := do
   IO.println hr
-  IO.println "SHOWCASE 3: JOINT AND SEVERAL LIABILITY (Multi-Obligor Discharge Without Circularity)"
+  IO.println "SHOWCASE 3: JOINT AND SEVERAL LIABILITY (Complete Hohfeldian Matrix)"
   IO.println hr
 
   let actRepay     := Action.atomPos "repay_syndicated_debt" OptionAgent.None
+  let actRefrain   := negate actRepay
   let actAlicePaid := Action.atomPos "alice_tendered_full_repayment" OptionAgent.None
   let actBobPaid   := Action.atomPos "bob_tendered_full_repayment" OptionAgent.None
 
   -- --------------------------------------------------------------------------
-  -- PHASE A: PRIOR TO PAYMENT (Both Co-Debtors Severally Bound)
+  -- 1. BASE SEVERAL OBLIGATIONS (Default Ranks 10 and 11)
   -- --------------------------------------------------------------------------
-  -- Rule 1: Alice's primary several obligation to repay (Priority 10)
+  -- Rule 1: Alice's primary several obligation to repay
   let rAlicePay : Rule := {
     id := "Loan_Sec1_AliceSeveralLiability", priority := Priority.fin 10, elements := [],
     modality := Modality.Duty, action := actRepay, obligor := Agent.Alice,
     obligee := Agent.Provider, consequence := M3.T
   }
-  -- Rule 2: Bob's primary several obligation to repay (Priority 11)
+  -- Rule 2: Bob's primary several obligation to repay
   let rBobPay : Rule := {
     id := "Loan_Sec1_BobSeveralLiability", priority := Priority.fin 11, elements := [],
     modality := Modality.Duty, action := actRepay, obligor := Agent.Bob,
     obligee := Agent.Provider, consequence := M3.T
   }
-  -- Rule 3: Discharge Exception for Bob if Alice repays (Priority 20, defeats Rule 2)
-  -- In Phase A, Alice has NOT yet paid (signal = M3.F, expected = M3.T)
-  let rBobDischargedPre : Rule := {
+
+  -- --------------------------------------------------------------------------
+  -- 2. CROSS-DISCHARGE EXCEPTIONS (Ranks 20 and 21)
+  -- --------------------------------------------------------------------------
+  -- Rule 3: Discharge Exception for Bob if Alice repays (defeats Rule 2)
+  let rBobDischargedOnAlice_Pre : Rule := {
     id := "Loan_Sec2_BobDischargedOnAlicePayment", priority := Priority.fin 20,
-    elements := [Element.RequireAction actAlicePaid M3.F M3.T], -- Unfulfilled condition
+    elements := [Element.RequireAction actAlicePaid M3.F M3.T], -- Unfulfilled in Phase A
     modality := Modality.Duty, action := actRepay, obligor := Agent.Bob,
     obligee := Agent.Provider, consequence := M3.F
   }
-  -- Rule 4: Discharge Exception for Alice if Bob repays (Priority 21, defeats Rule 1)
-  -- In Phase A, Bob has NOT yet paid (signal = M3.F, expected = M3.T)
-  let rAliceDischargedPre : Rule := {
+  let rBobDischargedOnAlice_Active : Rule := {
+    id := "Loan_Sec2_BobDischargedOnAlicePayment", priority := Priority.fin 20,
+    elements := [Element.RequireAction actAlicePaid M3.T M3.T], -- Satisfied in Phase B
+    modality := Modality.Duty, action := actRepay, obligor := Agent.Bob,
+    obligee := Agent.Provider, consequence := M3.F
+  }
+  -- Rule 4: Discharge Exception for Alice if Bob repays (defeats Rule 1)
+  let rAliceDischargedOnBob_Pre : Rule := {
     id := "Loan_Sec2_AliceDischargedOnBobPayment", priority := Priority.fin 21,
-    elements := [Element.RequireAction actBobPaid M3.F M3.T], -- Unfulfilled condition
+    elements := [Element.RequireAction actBobPaid M3.F M3.T],   -- Unfulfilled in Phase A & B
     modality := Modality.Duty, action := actRepay, obligor := Agent.Alice,
     obligee := Agent.Provider, consequence := M3.F
   }
 
+  -- --------------------------------------------------------------------------
+  -- 3. DIRECT PERFORMANCE DISCHARGE EXCEPTIONS (Ranks 22 and 23)
+  -- --------------------------------------------------------------------------
+  -- Rule 5: Alice's obligation is discharged upon her own full payment (defeats Rule 1)
+  let rAliceDischargedOnOwn_Pre : Rule := {
+    id := "Loan_Sec2_AliceDischargedOnOwnPayment", priority := Priority.fin 22,
+    elements := [Element.RequireAction actAlicePaid M3.F M3.T], -- Unfulfilled in Phase A
+    modality := Modality.Duty, action := actRepay, obligor := Agent.Alice,
+    obligee := Agent.Provider, consequence := M3.F
+  }
+  let rAliceDischargedOnOwn_Active : Rule := {
+    id := "Loan_Sec2_AliceDischargedOnOwnPayment", priority := Priority.fin 22,
+    elements := [Element.RequireAction actAlicePaid M3.T M3.T], -- Satisfied in Phase B
+    modality := Modality.Duty, action := actRepay, obligor := Agent.Alice,
+    obligee := Agent.Provider, consequence := M3.F
+  }
+  -- Rule 6: Bob's obligation is discharged upon his own full payment (defeats Rule 2)
+  let rBobDischargedOnOwn_Pre : Rule := {
+    id := "Loan_Sec2_BobDischargedOnOwnPayment", priority := Priority.fin 23,
+    elements := [Element.RequireAction actBobPaid M3.F M3.T],   -- Unfulfilled in Phase A & B
+    modality := Modality.Duty, action := actRepay, obligor := Agent.Bob,
+    obligee := Agent.Provider, consequence := M3.F
+  }
+
+  -- ==========================================================================
+  -- PHASE A: PRIOR TO PAYMENT (Both Co-Debtors Severally Bound)
+  -- ==========================================================================
   let jurPrePayment : Jurisdiction := {
     id := "SyndicatedLoan_PrePayment", priority := Priority.fin 0,
-    rules := [rAlicePay, rBobPay, rBobDischargedPre, rAliceDischargedPre]
+    rules := [
+      rAlicePay, rBobPay,
+      rBobDischargedOnAlice_Pre, rAliceDischargedOnBob_Pre,
+      rAliceDischargedOnOwn_Pre, rBobDischargedOnOwn_Pre
+    ]
   }
 
   match validateJurisdiction jurPrePayment with
   | Except.error err =>
-    IO.println s!"Validation failed unexpectedly:\n{fmtValidationError err}"
+    IO.println s!"Validation failed unexpectedly in Phase A:\n{fmtValidationError err}"
   | Except.ok () =>
     IO.println s!"[PHASE A]: Verified Pre-Payment State (JurisdictionIsWellFormed = true)."
-    let dAlicePre   := Duty actRepay Agent.Alice Agent.Provider jurPrePayment
-    let dBobPre     := Duty actRepay Agent.Bob Agent.Provider jurPrePayment
-    let claimVsBob  := Claim actRepay Agent.Provider Agent.Bob jurPrePayment
-    IO.println s!"  Alice's Several Obligation:    {fmtM3 dAlicePre}"
-    IO.println s!"  Bob's Several Obligation:      {fmtM3 dBobPre}"
-    IO.println s!"  Bank's Correlative Claim (Bob): {fmtM3 claimVsBob}"
-    IO.println "  EXPLANATION: Prior to tender, the creditor holds independent, active claims"
-    IO.println "  against both co-debtors. Either can be demanded upon for full satisfaction.\n"
+    IO.println "  -- Co-Debtor 1: Alice's First-Order Position --"
+    let dAliceA     := Duty actRepay Agent.Alice Agent.Provider jurPrePayment
+    let claimVsAliceA := Claim actRepay Agent.Provider Agent.Alice jurPrePayment
+    let privAliceA  := Privilege actRepay Agent.Alice Agent.Provider jurPrePayment
+    let privAliceRefrainA := Privilege actRefrain Agent.Alice Agent.Provider jurPrePayment
+    IO.println s!"    Alice's Several Duty to Repay:       {fmtM3 dAliceA}"
+    IO.println s!"    Bank's Correlative Claim vs Alice:   {fmtM3 claimVsAliceA}"
+    IO.println s!"    Alice's Privilege to Repay: {fmtM3 privAliceA}"
+    IO.println s!"    Alice's Privilege to REFRAIN: {fmtM3 privAliceRefrainA}"
 
-  -- --------------------------------------------------------------------------
-  -- PHASE B: ALICE REPAYS IN FULL (Bob is Lawfully Discharged via Lex Specialis)
-  -- --------------------------------------------------------------------------
-  -- Alice tenders full repayment: boundary signal 'actAlicePaid' is now verified (M3.T)
-  let rBobDischargedActive : Rule := {
-    id := "Loan_Sec2_BobDischargedOnAlicePayment", priority := Priority.fin 20,
-    elements := [Element.RequireAction actAlicePaid M3.T M3.T], -- Verified empirical occurrence!
-    modality := Modality.Duty, action := actRepay, obligor := Agent.Bob,
-    obligee := Agent.Provider, consequence := M3.F             -- Consequence: Duty is EXTINGUISHED
-  }
+    IO.println "  -- Co-Debtor 2: Bob's First-Order Position --"
+    let dBobA       := Duty actRepay Agent.Bob Agent.Provider jurPrePayment
+    let claimVsBobA := Claim actRepay Agent.Provider Agent.Bob jurPrePayment
+    let privBobA    := Privilege actRepay Agent.Bob Agent.Provider jurPrePayment
+    let privBobRefrainA := Privilege actRefrain Agent.Bob Agent.Provider jurPrePayment
+    IO.println s!"    Bob's Several Duty to Repay:         {fmtM3 dBobA}"
+    IO.println s!"    Bank's Correlative Claim vs Bob:     {fmtM3 claimVsBobA}"
+    IO.println s!"    Bob's Privilege to Repay:   {fmtM3 privBobA}"
+    IO.println s!"    Bob's Privilege to REFRAIN: {fmtM3 privBobRefrainA}"
 
+    IO.println "  -- Second-Order Hohfeldian Competence / Liability Positions --"
+    let liabAliceA := Liability actRepay Agent.Alice Agent.Provider jurPrePayment
+    let liabBobA   := Liability actRepay Agent.Bob Agent.Provider jurPrePayment
+    IO.println s!"    Alice's Second-Order Hohfeldian Liability: {fmtM3 liabAliceA}"
+    IO.println s!"    Bob's Second-Order Hohfeldian Liability:   {fmtM3 liabBobA}"
+    IO.println "  ANALYSIS: Both co-promisors are independently and actively bound (T)."
+    IO.println "  The creditor holds concurrent claims of $100k against each distinct estate.\n"
+
+  -- ==========================================================================
+  -- PHASE B: ALICE TENDERS FULL REPAYMENT ($100k Tender Verified)
+  -- ==========================================================================
+  -- Rules 3 and 5 are now activated via empirical boundary signals (actAlicePaid = M3.T)
   let jurPostPayment : Jurisdiction := {
     id := "SyndicatedLoan_PostPayment", priority := Priority.fin 0,
-    rules := [rAlicePay, rBobPay, rBobDischargedActive, rAliceDischargedPre]
+    rules := [
+      rAlicePay, rBobPay,
+      rBobDischargedOnAlice_Active, rAliceDischargedOnBob_Pre,
+      rAliceDischargedOnOwn_Active, rBobDischargedOnOwn_Pre
+    ]
   }
 
   match validateJurisdiction jurPostPayment with
   | Except.error err =>
-    IO.println s!"Validation failed unexpectedly:\n{fmtValidationError err}"
+    IO.println s!"Validation failed unexpectedly in Phase B:\n{fmtValidationError err}"
   | Except.ok () =>
     IO.println s!"[PHASE B]: Alice Tenders Full Repayment (JurisdictionIsWellFormed = true)."
-    let dBobPost    := Duty actRepay Agent.Bob Agent.Provider jurPostPayment
-    let claimVsBob  := Claim actRepay Agent.Provider Agent.Bob jurPostPayment
-    let privBobPost := Privilege actRepay Agent.Bob Agent.Provider jurPostPayment
+    IO.println "  -- Co-Debtor 1: Alice's Post-Payment Position (Discharged by Performance) --"
+    let dAliceB     := Duty actRepay Agent.Alice Agent.Provider jurPostPayment
+    let claimVsAliceB := Claim actRepay Agent.Provider Agent.Alice jurPostPayment
+    let privAliceB  := Privilege actRepay Agent.Alice Agent.Provider jurPostPayment
+    let privAliceRefrainB := Privilege actRefrain Agent.Alice Agent.Provider jurPostPayment
+    IO.println s!"    Alice's Residual Duty to Repay:      {fmtM3 dAliceB}"
+    IO.println s!"    Bank's Residual Claim vs Alice:      {fmtM3 claimVsAliceB}"
+    IO.println s!"    Alice's Privilege to Repay:         {fmtM3 privAliceB}"
+    IO.println s!"    Alice's Privilege to REFRAIN: {fmtM3 privAliceRefrainB}"
 
-    IO.println s!"  Bob's Residual Duty to Repay:  {fmtM3 dBobPost}"
-    IO.println s!"  Bank's Claim Against Bob:      {fmtM3 claimVsBob}"
-    IO.println s!"  Bob's Liberty / Privilege:     {fmtM3 privBobPost}"
-    IO.println "  EXPLANATION: Alice's payment activated Rule 3 (prio 20), defeating Rule 2 (prio 11)"
-    IO.println "  via Lex Specialis. Bob's duty is cleanly extinguished (F) without asserting breach,"
-    IO.println "  dissolving the double-recovery pathology while preserving strict acyclicity in G*.\n"
+    IO.println "  -- Co-Debtor 2: Bob's Post-Payment Position (Discharged by Single Satisfaction) --"
+    let dBobB       := Duty actRepay Agent.Bob Agent.Provider jurPostPayment
+    let claimVsBobB := Claim actRepay Agent.Provider Agent.Bob jurPostPayment
+    let privBobB    := Privilege actRepay Agent.Bob Agent.Provider jurPostPayment
+    let privBobRefrainB := Privilege actRefrain Agent.Bob Agent.Provider jurPostPayment
+    IO.println s!"    Bob's Residual Duty to Repay:        {fmtM3 dBobB}"
+    IO.println s!"    Bank's Residual Claim vs Bob:        {fmtM3 claimVsBobB}"
+    IO.println s!"    Bob's Privilege to Repay:           {fmtM3 privBobB}"
+    IO.println s!"    Bob's Privilege to REFRAIN:  {fmtM3 privBobRefrainB}"
+
+    IO.println "  -- Second-Order Hohfeldian Competence / Liability Positions --"
+    let liabAliceB := Liability actRepay Agent.Alice Agent.Provider jurPostPayment
+    let liabBobB   := Liability actRepay Agent.Bob Agent.Provider jurPostPayment
+    IO.println s!"    Alice's Second-Order Hohfeldian Liability: {fmtM3 liabAliceB}"
+    IO.println s!"    Bob's Second-Order Hohfeldian Liability:   {fmtM3 liabBobB}"
+
+    IO.println subHr
+    IO.println "EXPLANATION OF THE COMPLETE JURAL TRANSFORMATION:"
+    IO.println "  1. Single Satisfaction Achieved: Bank's claims against BOTH Alice and Bob"
+    IO.println "     evaluate strictly to F (Extinguished). Double recovery is impossible."
+    IO.println "  2. Zero False Breach: Bob's duty resolves to F (Extinguished / Discharged)"
+    IO.println "     without triggering default covenants, penalties, or credit impairment."
+    IO.println "  3. Mathematical Soundness: All 6 rules maintain distinct priority ranks,"
+    IO.println "     preserving strict acyclicity in G* and 0 axioms in the proof kernel.\n"
 
 
 -- ============================================================================

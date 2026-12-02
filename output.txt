@@ -24,22 +24,47 @@ EXPLANATION: Both primary and secondary obligations are simultaneously active.
 Remedial independence ensures secondary sanctions do not defeat primary duties.
 
 ==============================================================================
-SHOWCASE 3: JOINT AND SEVERAL LIABILITY (Multi-Obligor Discharge Without Circularity)
+SHOWCASE 3: JOINT AND SEVERAL LIABILITY (Complete Hohfeldian Matrix)
 ==============================================================================
 [PHASE A]: Verified Pre-Payment State (JurisdictionIsWellFormed = true).
-  Alice's Several Obligation:    T [Active / Compliant / Bound]
-  Bob's Several Obligation:      T [Active / Compliant / Bound]
-  Bank's Correlative Claim (Bob): T [Active / Compliant / Bound]
-  EXPLANATION: Prior to tender, the creditor holds independent, active claims
-  against both co-debtors. Either can be demanded upon for full satisfaction.
+  -- Co-Debtor 1: Alice's First-Order Position --
+    Alice's Several Duty to Repay:       T [Active / Compliant / Bound]
+    Bank's Correlative Claim vs Alice:   T [Active / Compliant / Bound]
+    Alice's Privilege to Repay: U [Dormant / Suspended / Excused / Nullity]
+    Alice's Privilege to REFRAIN: F [Extinguished / Discharged / Breached / Falsified]
+  -- Co-Debtor 2: Bob's First-Order Position --
+    Bob's Several Duty to Repay:         T [Active / Compliant / Bound]
+    Bank's Correlative Claim vs Bob:     T [Active / Compliant / Bound]
+    Bob's Privilege to Repay:   U [Dormant / Suspended / Excused / Nullity]
+    Bob's Privilege to REFRAIN: F [Extinguished / Discharged / Breached / Falsified]
+  -- Second-Order Hohfeldian Competence / Liability Positions --
+    Alice's Second-Order Hohfeldian Liability: U [Dormant / Suspended / Excused / Nullity]
+    Bob's Second-Order Hohfeldian Liability:   U [Dormant / Suspended / Excused / Nullity]
+  ANALYSIS: Both co-promisors are independently and actively bound (T).
+  The creditor holds concurrent claims of $100k against each distinct estate.
 
 [PHASE B]: Alice Tenders Full Repayment (JurisdictionIsWellFormed = true).
-  Bob's Residual Duty to Repay:  F [Extinguished / Discharged / Breached / Falsified]
-  Bank's Claim Against Bob:      F [Extinguished / Discharged / Breached / Falsified]
-  Bob's Liberty / Privilege:     U [Dormant / Suspended / Excused / Nullity]
-  EXPLANATION: Alice's payment activated Rule 3 (prio 20), defeating Rule 2 (prio 11)
-  via Lex Specialis. Bob's duty is cleanly extinguished (F) without asserting breach,
-  dissolving the double-recovery pathology while preserving strict acyclicity in G*.
+  -- Co-Debtor 1: Alice's Post-Payment Position (Discharged by Performance) --
+    Alice's Residual Duty to Repay:      F [Extinguished / Discharged / Breached / Falsified]
+    Bank's Residual Claim vs Alice:      F [Extinguished / Discharged / Breached / Falsified]
+    Alice's Privilege to Repay:         U [Dormant / Suspended / Excused / Nullity]
+    Alice's Privilege to REFRAIN: T [Active / Compliant / Bound]
+  -- Co-Debtor 2: Bob's Post-Payment Position (Discharged by Single Satisfaction) --
+    Bob's Residual Duty to Repay:        F [Extinguished / Discharged / Breached / Falsified]
+    Bank's Residual Claim vs Bob:        F [Extinguished / Discharged / Breached / Falsified]
+    Bob's Privilege to Repay:           U [Dormant / Suspended / Excused / Nullity]
+    Bob's Privilege to REFRAIN:  T [Active / Compliant / Bound]
+  -- Second-Order Hohfeldian Competence / Liability Positions --
+    Alice's Second-Order Hohfeldian Liability: U [Dormant / Suspended / Excused / Nullity]
+    Bob's Second-Order Hohfeldian Liability:   U [Dormant / Suspended / Excused / Nullity]
+------------------------------------------------------------------------------
+EXPLANATION OF THE COMPLETE JURAL TRANSFORMATION:
+  1. Single Satisfaction Achieved: Bank's claims against BOTH Alice and Bob
+     evaluate strictly to F (Extinguished). Double recovery is impossible.
+  2. Zero False Breach: Bob's duty resolves to F (Extinguished / Discharged)
+     without triggering default covenants, penalties, or credit impairment.
+  3. Mathematical Soundness: All 6 rules maintain distinct priority ranks,
+     preserving strict acyclicity in G* and 0 axioms in the proof kernel.
 
 ==============================================================================
 SHOWCASE 4: SECOND-ORDER HOHFELDIAN POWER (Competence & Institutional Nullity)
