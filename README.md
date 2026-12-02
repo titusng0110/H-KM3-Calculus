@@ -92,7 +92,7 @@ Every entity in the H-KM3 universe belongs to one of eight foundational, mutuall
 * `Conflicts : Rule × Rule → Bool`
   * *Role*: Decidable pairwise rule incompatibility predicate identifying normative antinomies.
 * `IsDefeated : Rule × Jurisdiction → M3`
-  * *Role*: Non-monotonic circumscriptive defeater predicate identifying preemption by superior active rules.
+  * *Role*: Non-monotonic circumscriptive defeater predicate identifying preemption by superior active rules. Recursively evaluates whether higher-priority defeaters are themselves undefeated, enforcing the Principle of Revival without circular deadlock.s
 * `EffectiveCondition : Rule × Jurisdiction → M3`
   * *Role*: Defeasible dynamic antecedent operator combining condition satisfaction and non-defeat.
 
@@ -770,12 +770,11 @@ Contract drafting is fundamentally conditional:
 
 This shields contracts from the paradoxes of material implication (such as ex falso quodlibet, where a false antecedent implies anything). Standard contractual conditions precedent without explicit fallback clauses are instantiated as `cond(Condition, Consequence, M3.U)`.
 
-### 7.2. Circumscriptive Rule Defeat (`IsDefeated`)
-A rule `r` is defeated in jurisdiction `jur` if there exists an active, higher-precedence conflicting rule:
-
+### 7.2. Circumscriptive Rule Defeat & The Principle of Revival (`IsDefeated`)
+A rule `r` is defeated in jurisdiction `jur` if and only if there exists a higher-precedence conflicting rule `r'` that is *itself effectively active* (both prerequisite-satisfied and undefeated). This mechanizes the classical jurisprudential **Principle of Revival / Repristination** (preventing void rules from acting as "zombie defeaters" against baseline obligations):
 ```text
 IsDefeated(r : Rule, jur : Jurisdiction) : M3 ≡
-  ⋁^K { ElementsSatisfied(r', jur) | r' ∈ jur.rules,
+  ⋁^K { EffectiveCondition(r', jur) | r' ∈ jur.rules,
         HasPrecedenceOver(r', r, jur, jur) = true ∧ Conflicts(r', r) = true }
 
 EffectiveCondition(r : Rule, jur : Jurisdiction) : M3 ≡
@@ -858,7 +857,7 @@ Total dynamic detachment under memoization: O(N²) + O(N) + O(N²) + O(N) = **O(
 | **Remedial Independence**| `isolation_action` | Theorem: Secondary remedial sanctions never defeat primary conduct terms (Forrester Shield). |
 | **Modality Isolation** | `isolation_modality` | Theorem: Primary conduct duties and secondary competence powers never enter mutual conflict. |
 | **Non-Self-Defeat** | `non_self_defeat` | Theorem: Proves `Conflicts(r, r) = false` via action non-self-duality. |
-| **Circumscriptive Defeat**| `IsDefeated(r, jur) = T` | Preemptive defeater suppressing an obligation or power to `U` without asserting breach (`F`). |
+| **Circumscriptive Defeat** | `IsDefeated(r, jur) = T` | Preemptive defeater suppressing an obligation to `U`. Enforces the Principle of Revival: a void/defeated rule loses all defeating efficacy against subordinate baselines. |
 | **The Ross Shield** | `Duty(elective) ≠ or_K(...)` | Theorem: Decouples alternative action algebra from logical disjunction, dissolving Ross's Paradox. |
 | **Hartian Nullity** | `hartian_institutional_nullity` | Theorem: Unauthorized exercise of secondary power strictly yields an identity transformation on state. |
 | **Axiom D Consistency** | `ConsistentJurisdiction(jur)` | Theorem: Provable absence of normative contradictions across all well-formed jurisdictions. |

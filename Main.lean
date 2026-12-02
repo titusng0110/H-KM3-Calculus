@@ -546,6 +546,69 @@ def showcase6 : IO Unit := do
 
 
 -- ============================================================================
+-- SHOWCASE 7: THE PRINCIPLE OF REVIVAL (Severability & Zombie Defeater Elimination)
+-- ============================================================================
+/-!
+  LEGAL CONTEXT:
+  1. Rule 1 (Baseline Contract, Prio 10): 30 days notice to terminate (T).
+  2. Rule 2 (Amendment, Prio 20): Parties amend notice to 7 days (T), conflicting with Rule 1.
+  3. Rule 3 (Statute, Prio 30): A mandatory statutory regulation commands that any notice
+     shorter than 14 days is strictly void/illegal (Rule 2 consequence = F), defeating Rule 2.
+
+  THE CLASSICAL PATHOLOGY (The Zombie Defeater):
+  In naive non-monotonic systems, Rule 3 kills Rule 2, but Rule 2's signed execution
+  still kills Rule 1, leaving an unintended contractual vacuum (R_active = ∅ → M3.U).
+
+  THE H-KM3 RESOLUTION:
+  Because `evalDefeated` recursively checks `not_M3(evalDefeated r')`, Rule 2's defeat
+  by Rule 3 (prio 30) completely strips Rule 2 of all defeating power.
+  Rule 1 automatically REVIVES to M3.T, preserving contractual continuity!
+-/
+def showcase7 : IO Unit := do
+  IO.println hr
+  IO.println "SHOWCASE 7: THE PRINCIPLE OF REVIVAL (Severability & Zombie Defeater Elimination)"
+  IO.println hr
+
+  let actNotice := Action.atomPos "notice_period" OptionAgent.None
+
+  -- Rule 1: Baseline 30 days notice (Priority 10)
+  let rBaseline : Rule := {
+    id := "Clause_12.1_BaselineNotice", priority := Priority.fin 10, elements := [],
+    modality := Modality.Duty, action := actNotice, obligor := Agent.Alice,
+    obligee := Agent.Bob, consequence := M3.T
+  }
+
+  -- Rule 2: 7-day amendment (Priority 20, conflicts with Rule 1)
+  let rAmendment : Rule := {
+    id := "Amendment_1_ShortNotice", priority := Priority.fin 20, elements := [],
+    modality := Modality.Duty, action := actNotice, obligor := Agent.Alice,
+    obligee := Agent.Bob, consequence := M3.F -- Negates baseline 30-day compliance
+  }
+
+  -- Rule 3: Statutory Ban on short notice (Priority 30, defeats Amendment)
+  let rStatute : Rule := {
+    id := "Statute_Sec_5_MandatoryNotice", priority := Priority.fin 30, elements := [],
+    modality := Modality.Duty, action := actNotice, obligor := Agent.Alice,
+    obligee := Agent.Bob, consequence := M3.T -- Enforces statutory baseline, striking Rule 2
+  }
+
+  let jurContract : Jurisdiction := {
+    id := "EmploymentAgreement", priority := Priority.fin 0,
+    rules := [rBaseline, rAmendment, rStatute]
+  }
+
+  match validateJurisdiction jurContract with
+  | Except.error err =>
+    IO.println s!"Validation failed unexpectedly:\n{fmtValidationError err}"
+  | Except.ok () =>
+    IO.println s!"STATUS: Jurisdiction verified (JurisdictionIsWellFormed = true)."
+    let dNotice := Duty actNotice Agent.Alice Agent.Bob jurContract
+    IO.println s!"Evaluated Contractual Duty: {fmtM3 dNotice}"
+    IO.println "EXPLANATION: Statute (prio 30) defeated Amendment (prio 20)."
+    IO.println "The void amendment was stripped of defeating efficacy, and the baseline"
+    IO.println "obligation (Rule 1) was revived to M3.T via the Principle of Revival.\n"
+
+-- ============================================================================
 -- MAIN ENTRY POINT
 -- ============================================================================
 
@@ -562,10 +625,4 @@ def main : IO Unit := do
   showcase4
   showcase5
   showcase6
-
-  IO.println hr
-  IO.println "ALL 6 FORMAL SHOWCASES COMPLETED:"
-  IO.println "  - 5 Well-Formed Jurisdictions Validated & Detached (Zero Deontic Paradoxes)"
-  IO.println "  - 1 Ill-Formed Cyclic Jurisdiction Statically Rejected (Invariant 3 Caught)"
-  IO.println hr
-  IO.println "\n"
+  showcase7

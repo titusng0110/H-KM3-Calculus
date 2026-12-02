@@ -102,9 +102,11 @@ contains a defeat-prerequisite oscillation cycle. Invariant 3 statically rejecte
 the contract before deployment, preventing infinite recursive deadlock.
 
 ==============================================================================
-ALL 6 FORMAL SHOWCASES COMPLETED:
-  - 5 Well-Formed Jurisdictions Validated & Detached (Zero Deontic Paradoxes)
-  - 1 Ill-Formed Cyclic Jurisdiction Statically Rejected (Invariant 3 Caught)
+SHOWCASE 7: THE PRINCIPLE OF REVIVAL (Severability & Zombie Defeater Elimination)
 ==============================================================================
-
+STATUS: Jurisdiction verified (JurisdictionIsWellFormed = true).
+Evaluated Contractual Duty: T [Active / Compliant / Bound]
+EXPLANATION: Statute (prio 30) defeated Amendment (prio 20).
+The void amendment was stripped of defeating efficacy, and the baseline
+obligation (Rule 1) was revived to M3.T via the Principle of Revival.
 

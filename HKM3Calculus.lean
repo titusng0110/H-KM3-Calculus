@@ -537,7 +537,11 @@ mutual
         let higherConflicting := jur.rules.filter (fun r' =>
           HasPrecedenceOver r' r jur jur && Conflicts r' r
         )
-        let satList := higherConflicting.map (fun r' => evalElemSat jur depth callStack' r')
+        -- REINSTATEMENT FIX: A defeater only has defeating efficacy if it is undefeated!
+        let satList := higherConflicting.map (fun r' =>
+          and_K (evalElemSat jur depth callStack' r')
+                (not_M3 (evalDefeated jur depth callStack' r'))
+        )
         or_K_all satList
 
   def evalDuty (jur : Jurisdiction) (depth : Nat) (callStack : List String) (α : Action) (A B : Agent) : M3 :=
