@@ -1,4 +1,3 @@
-
 # The H-KM3 Calculus Relational Type System (Formal Specification)
 
 ---
@@ -10,54 +9,54 @@ The H-KM3 universe is formalized as an uninterpreted, constructive, multi-sorted
 ### 1.1. Foundational Sort Formation
 
 ```text
-──────────────────────── (Agent-Sort)         ───────────────────────────── (OptionAgent-Sort)
-  ⊢ Agent : Sort                                ⊢ OptionAgent : Sort
+──────────────────────── (Agent-Sort) ───────────────────────────── (OptionAgent-Sort)
+ ⊢ Agent : Sort ⊢ OptionAgent : Sort
 
-──────────────────────── (M3-Sort)            ───────────────────────────── (Modality-Sort)
-  ⊢ M3 : Sort                                   ⊢ Modality : Sort
+──────────────────────── (M3-Sort) ───────────────────────────── (Modality-Sort)
+ ⊢ M3 : Sort ⊢ Modality : Sort
 
-──────────────────────── (Priority-Sort)      ───────────────────────────── (Action-Sort)
-  ⊢ Priority : Sort                             ⊢ Action : Sort
+──────────────────────── (Priority-Sort) ───────────────────────────── (Action-Sort)
+ ⊢ Priority : Sort ⊢ Action : Sort
 
-──────────────────────── (Element-Sort)       ───────────────────────────── (Rule-Sort)
-  ⊢ Element : Sort                              ⊢ Rule : Sort
+──────────────────────── (Element-Sort) ───────────────────────────── (Rule-Sort)
+ ⊢ Element : Sort ⊢ Rule : Sort
 
-──────────────────────── (Jurisdiction-Sort)  ───────────────────────────── (Bool-Sort)
-  ⊢ Jurisdiction : Sort                         ⊢ Bool : Sort
+──────────────────────── (Jurisdiction-Sort) ───────────────────────────── (Bool-Sort)
+ ⊢ Jurisdiction : Sort ⊢ Bool : Sort
 ```
 
 #### Ontological and Type-Theoretic Sort Semantics
 
 * **`Agent`**: The open, uninterpreted foundational sort of discrete legal persons:
-  $$\text{Agent} \quad \text{equipped with decidable identity} \quad (=) : \text{Agent} \times \text{Agent} \to \text{Bool}$$
-  * *Ontological & Type-Theoretic Rationale*: `Agent` is defined as an open sort rather than a closed inductive enumeration. In legal ontology, personhood is an open-world category admitting natural persons, corporate entities, sovereign states, and autonomous institutions. Decidability of identity guarantees that counterparty attribution in directed legal relations is always computable without committing to an arbitrary, hardcoded list of entities.
+ $$\text{Agent} \quad \text{equipped with decidable identity} \quad (=) : \text{Agent} \times \text{Agent} \to \text{Bool}$$
+ * *Ontological & Type-Theoretic Rationale*: `Agent` is defined as an open sort rather than a closed inductive enumeration. In legal ontology, personhood is an open-world category admitting natural persons, corporate entities, sovereign states, and autonomous institutions. Decidability of identity guarantees that counterparty attribution in directed legal relations is always computable without committing to an arbitrary, hardcoded list of entities.
 * **`OptionAgent`**: The nullable agential attribution sort:
-  $$\text{OptionAgent} ::= \text{None} \mid \text{Some}(\text{agent} : \text{Agent})$$
-  * *Jurisprudential & Ontological Rationale*: Conduct in a legal calculus is not restricted to deliberate human action. Many legally operative occurrences are impersonal events, natural contingencies, passage of time, market fluctuations, or *force majeure* ("Acts of God").
-    * When $\text{actor} = \text{None}$: The conduct term denotes an impersonal natural event, objective occurrence, or external boundary trigger that occurs without deliberate agential causality.
-    * When $\text{actor} = \text{Some}(A)$: The conduct term denotes personal agential conduct attributed specifically to legal person $A$ (*intuitu personae*).
-  * This nullable attribution allows the same action algebra $\Sigma$ to govern both physical human performances and impersonal boundary conditions triggering legal consequences, preventing the need for two disjoint action algebras.
+ $$\text{OptionAgent} ::= \text{None} \mid \text{Some}(\text{agent} : \text{Agent})$$
+ * *Jurisprudential & Ontological Rationale*: Conduct in a legal calculus is not restricted to deliberate human action. Many legally operative occurrences are impersonal events, natural contingencies, passage of time, market fluctuations, or *force majeure* ("Acts of God").
+ * When $\text{actor} = \text{None}$: The conduct term denotes an impersonal natural event, objective occurrence, or external boundary trigger that occurs without deliberate agential causality.
+ * When $\text{actor} = \text{Some}(A)$: The conduct term denotes personal agential conduct attributed specifically to legal person $A$ (*intuitu personae*).
+ * This nullable attribution allows the same action algebra $\Sigma$ to govern both physical human performances and impersonal boundary conditions triggering legal consequences, preventing the need for two disjoint action algebras.
 * **`M3`**: McCarthy's 3-valued definedness truth lattice:
-  $$\mathcal{M}_3 = \{\mathbf{T}, \mathbf{F}, \mathbf{U}\}$$
-  * $\mathbf{T}$ = Verified / Compliant / Active
-  * $\mathbf{F}$ = Breached / Falsified / Extinguished / Revoked
-  * $\mathbf{U}$ = Dormant / Undefined / Inapplicable Condition Precedent / Excused (Suppressed)
-  * *Lattice Information Order*: Directed information order $\mathbf{U} \sqsubseteq \mathbf{T}$ and $\mathbf{U} \sqsubseteq \mathbf{F}$, with $\mathbf{T}$ and $\mathbf{F}$ flat and mutually inconsistent.
-  * *Jurisprudential Rationale*: Classical 2-valued Boolean logic suffers from the *Deontic Fallacy of False Breach*: if an operative condition precedent is pending or inapplicable, a two-valued system must evaluate the condition as false, collapsing an unactivated, dormant right into an actionable breach. $\mathcal{M}_3$ isolates genuine breach ($\mathbf{F}$) from mere contractual dormancy or non-activation ($\mathbf{U}$).
+ $$\mathcal{M}_3 = {\mathbf{T}, \mathbf{F}, \mathbf{U}}$$
+ * $\mathbf{T}$ = Verified / Compliant / Active
+ * $\mathbf{F}$ = Breached / Falsified / Extinguished / Revoked
+ * $\mathbf{U}$ = Dormant / Undefined / Inapplicable Condition Precedent / Excused (Suppressed)
+ * *Lattice Information Order*: Directed information order $\mathbf{U} \sqsubseteq \mathbf{T}$ and $\mathbf{U} \sqsubseteq \mathbf{F}$, with $\mathbf{T}$ and $\mathbf{F}$ flat and mutually inconsistent.
+ * *Jurisprudential Rationale*: Classical 2-valued Boolean logic suffers from the *Deontic Fallacy of False Breach*: if an operative condition precedent is pending or inapplicable, a two-valued system must evaluate the condition as false, collapsing an unactivated, dormant right into an actionable breach. $\mathcal{M}_3$ isolates genuine breach ($\mathbf{F}$) from mere contractual dormancy or non-activation ($\mathbf{U}$).
 * **`Modality`**: The fundamental Hohfeldian relational sort:
-  $$\text{Modality} ::= \text{Duty} \mid \text{Power}$$
-  * *Jurisprudential Rationale*: Enforces the strict demarcation between First-Order Conduct Relations (duties governing physical action and forbearance) and Second-Order Competence Relations (powers authorizing the alteration of legal status and institutional relationships), following Wesley Newcomb Hohfeld and H.L.A. Hart.
+ $$\text{Modality} ::= \text{Duty} \mid \text{Power}$$
+ * *Jurisprudential Rationale*: Enforces the strict demarcation between First-Order Conduct Relations (duties governing physical action and forbearance) and Second-Order Competence Relations (powers authorizing the alteration of legal status and institutional relationships), following Wesley Newcomb Hohfeld and H.L.A. Hart.
 * **`Priority`**: The discrete extended integer priority rank sort:
-  $$\text{Priority} ::= \text{negInf} \mid \text{fin}(\text{val} : \mathbb{Z}) \mid \text{posInf} \quad (\text{representing } \mathbb{Z} \cup \{+\infty, -\infty\})$$
-  * *Order Structure*: Linearly ordered chain: $\text{negInf} < \text{fin}(z_1) < \text{fin}(z_2) < \text{posInf}$ whenever $z_1 < z_2$ in $\mathbb{Z}$.
-  * *Jurisprudential Rationale*: Legal hierarchies require both discrete, incremental ranking (*Lex Specialis*) and absolute constitutional boundaries (*Lex Superior*). Extended discrete integers allow constitutional guarantees to be anchored at $\text{posInf}$ (un-preemptible) and base default assumptions at $\text{negInf}$ (universally subordinate).
+ $$\text{Priority} ::= \text{negInf} \mid \text{fin}(\text{val} : \mathbb{Z}) \mid \text{posInf} \quad (\text{representing } \mathbb{Z} \cup {+\infty, -\infty})$$
+ * *Order Structure*: Linearly ordered chain: $\text{negInf} < \text{fin}(z_1) < \text{fin}(z_2) < \text{posInf}$ whenever $z_1 < z_2$ in $\mathbb{Z}$.
+ * *Jurisprudential Rationale*: Legal hierarchies require both discrete, incremental ranking (*Lex Specialis*) and absolute constitutional boundaries (*Lex Superior*). Extended discrete integers allow constitutional guarantees to be anchored at $\text{posInf}$ (un-preemptible) and base default assumptions at $\text{negInf}$ (universally subordinate).
 * **`Action`**: Primitive and composite conduct terms belonging to the inductive term algebra $\Sigma / \equiv_\Sigma$, quotiented by the equational theory of concurrent and alternative conduct.
-  * *Algebraic Rationale*: Physical acts and institutional legal transactions are terms in an algebraic structure rather than propositions. This shields the calculus from classic deontic paradoxes that occur when actions are conflated with logical propositions.
+ * *Algebraic Rationale*: Physical acts and institutional legal transactions are terms in an algebraic structure rather than propositions. This shields the calculus from classic deontic paradoxes that occur when actions are conflated with logical propositions.
 * **`Element`**: The inductive prerequisite sort querying boundary signals, powers, or duties.
-  * *Stratification Rationale*: Prerequisites are partitioned into three explicit constructors to cleanly separate external empirical observations from internal, recursive legal evaluations, preventing circular dynamic loops.
+ * *Stratification Rationale*: Prerequisites are partitioned into three explicit constructors to cleanly separate external empirical observations from internal, recursive legal evaluations, preventing circular dynamic loops.
 * **`Rule`**: A Cartesian record pairing a unique identifier, an intra-jurisdiction priority, a finite set of prerequisite elements, a jural modality, an action term, a directed agential pair (`obligor`, `obligee`), and a normative consequence.
 * **`Jurisdiction`**: An autonomous, immutable formal normative order pairing a unique system identifier, a base jurisdiction priority rank, and an active rule set.
-* **`Bool`**: The standard meta-theoretic binary sort $\{\text{true}, \text{false}\}$ governing syntactic identity, decidable relations, and rule conflict detection (`Conflicts`).
+* **`Bool`**: The standard meta-theoretic binary sort ${\text{true}, \text{false}}$ governing syntactic identity, decidable relations, and rule conflict detection (`Conflicts`).
 
 ---
 
@@ -118,17 +117,17 @@ The H-KM3 universe is formalized as an uninterpreted, constructive, multi-sorted
 ### 2.1. The Legal Element Sort (`Element`)
 
 ```text
-Γ ⊢ act : Action    Γ ⊢ s : M3    Γ ⊢ exp : M3
+Γ ⊢ act : Action Γ ⊢ s : M3 Γ ⊢ exp : M3
 ───────────────────────────────────────────────────────────── (Elem-Action)
-          Γ ⊢ RequireAction(act, s, exp) : Element
+ Γ ⊢ RequireAction(act, s, exp) : Element
 
-Γ ⊢ act : Action    Γ ⊢ obl : Agent    Γ ⊢ oblg : Agent    Γ ⊢ exp : M3
+Γ ⊢ act : Action Γ ⊢ obl : Agent Γ ⊢ oblg : Agent Γ ⊢ exp : M3
 ──────────────────────────────────────────────────────────────────────── (Elem-Duty)
-            Γ ⊢ RequireDuty(act, obl, oblg, exp) : Element
+ Γ ⊢ RequireDuty(act, obl, oblg, exp) : Element
 
-Γ ⊢ act : Action    Γ ⊢ obl : Agent    Γ ⊢ oblg : Agent    Γ ⊢ exp : M3
+Γ ⊢ act : Action Γ ⊢ obl : Agent Γ ⊢ oblg : Agent Γ ⊢ exp : M3
 ──────────────────────────────────────────────────────────────────────── (Elem-Power)
-            Γ ⊢ RequirePower(act, obl, oblg, exp) : Element
+ Γ ⊢ RequirePower(act, obl, oblg, exp) : Element
 ```
 
 #### Denotational Big-Step Evaluation Judgments for Elements:
@@ -136,41 +135,41 @@ The H-KM3 universe is formalized as an uninterpreted, constructive, multi-sorted
 $$\langle jur, \sigma \rangle \vdash e \Downarrow v \in \mathcal{M}_3$$
 
 ```text
-                                        s = exp
+ s = exp
 ──────────────────────────────────────────────────────────────────────────────────────── (Eval-ElemAct-Match)
-  ⟨jur, σ⟩ ⊢ RequireAction(act, s, exp) ⇓ M3.T
+ ⟨jur, σ⟩ ⊢ RequireAction(act, s, exp) ⇓ M3.T
 
-                                    s ≠ exp    s = M3.U
+ s ≠ exp s = M3.U
 ──────────────────────────────────────────────────────────────────────────────────────── (Eval-ElemAct-Pending)
-  ⟨jur, σ⟩ ⊢ RequireAction(act, s, exp) ⇓ M3.U
+ ⟨jur, σ⟩ ⊢ RequireAction(act, s, exp) ⇓ M3.U
 
-                                    s ≠ exp    s ≠ M3.U
+ s ≠ exp s ≠ M3.U
 ──────────────────────────────────────────────────────────────────────────────────────── (Eval-ElemAct-Mismatch)
-  ⟨jur, σ⟩ ⊢ RequireAction(act, s, exp) ⇓ M3.F
+ ⟨jur, σ⟩ ⊢ RequireAction(act, s, exp) ⇓ M3.F
 
-  ⟨jur, σ⟩ ⊢ Duty(act, obl, oblg) ⇓ actual    actual = exp
+ ⟨jur, σ⟩ ⊢ Duty(act, obl, oblg) ⇓ actual actual = exp
 ──────────────────────────────────────────────────────────────────────── (Eval-ElemDuty-Match)
-      ⟨jur, σ⟩ ⊢ RequireDuty(act, obl, oblg, exp) ⇓ M3.T
+ ⟨jur, σ⟩ ⊢ RequireDuty(act, obl, oblg, exp) ⇓ M3.T
 
-  ⟨jur, σ⟩ ⊢ Duty(act, obl, oblg) ⇓ actual    actual ≠ exp    actual = M3.U
+ ⟨jur, σ⟩ ⊢ Duty(act, obl, oblg) ⇓ actual actual ≠ exp actual = M3.U
 ──────────────────────────────────────────────────────────────────────── (Eval-ElemDuty-Pending)
-      ⟨jur, σ⟩ ⊢ RequireDuty(act, obl, oblg, exp) ⇓ M3.U
+ ⟨jur, σ⟩ ⊢ RequireDuty(act, obl, oblg, exp) ⇓ M3.U
 
-  ⟨jur, σ⟩ ⊢ Duty(act, obl, oblg) ⇓ actual    actual ≠ exp    actual ≠ M3.U
+ ⟨jur, σ⟩ ⊢ Duty(act, obl, oblg) ⇓ actual actual ≠ exp actual ≠ M3.U
 ──────────────────────────────────────────────────────────────────────── (Eval-ElemDuty-Mismatch)
-      ⟨jur, σ⟩ ⊢ RequireDuty(act, obl, oblg, exp) ⇓ M3.F
+ ⟨jur, σ⟩ ⊢ RequireDuty(act, obl, oblg, exp) ⇓ M3.F
 
-  ⟨jur, σ⟩ ⊢ Power(act, obl, oblg) ⇓ actual    actual = exp
+ ⟨jur, σ⟩ ⊢ Power(act, obl, oblg) ⇓ actual actual = exp
 ──────────────────────────────────────────────────────────────────────── (Eval-ElemPower-Match)
-      ⟨jur, σ⟩ ⊢ RequirePower(act, obl, oblg, exp) ⇓ M3.T
+ ⟨jur, σ⟩ ⊢ RequirePower(act, obl, oblg, exp) ⇓ M3.T
 
-  ⟨jur, σ⟩ ⊢ Power(act, obl, oblg) ⇓ actual    actual ≠ exp    actual = M3.U
+ ⟨jur, σ⟩ ⊢ Power(act, obl, oblg) ⇓ actual actual ≠ exp actual = M3.U
 ──────────────────────────────────────────────────────────────────────── (Eval-ElemPower-Pending)
-      ⟨jur, σ⟩ ⊢ RequirePower(act, obl, oblg, exp) ⇓ M3.U
+ ⟨jur, σ⟩ ⊢ RequirePower(act, obl, oblg, exp) ⇓ M3.U
 
-  ⟨jur, σ⟩ ⊢ Power(act, obl, oblg) ⇓ actual    actual ≠ exp    actual ≠ M3.U
+ ⟨jur, σ⟩ ⊢ Power(act, obl, oblg) ⇓ actual actual ≠ exp actual ≠ M3.U
 ──────────────────────────────────────────────────────────────────────── (Eval-ElemPower-Mismatch)
-      ⟨jur, σ⟩ ⊢ RequirePower(act, obl, oblg, exp) ⇓ M3.F
+ ⟨jur, σ⟩ ⊢ RequirePower(act, obl, oblg, exp) ⇓ M3.F
 ```
 
 #### Aggregate Element Checklist Satisfaction:
@@ -178,9 +177,9 @@ $$\langle jur, \sigma \rangle \vdash e \Downarrow v \in \mathcal{M}_3$$
 $$\langle jur, \sigma \rangle \vdash \text{ElementsSatisfied}(r) \Downarrow v \in \mathcal{M}_3$$
 
 ```text
-  ∀ e_i ∈ r.elements, ⟨jur, σ⟩ ⊢ e_i ⇓ v_i
+ ∀ e_i ∈ r.elements, ⟨jur, σ⟩ ⊢ e_i ⇓ v_i
 ──────────────────────────────────────────────────────────────────────── (Eval-RuleElements)
-  ⟨jur, σ⟩ ⊢ ElementsSatisfied(r) ⇓ ⋀^K { v_i }
+ ⟨jur, σ⟩ ⊢ ElementsSatisfied(r) ⇓ ⋀^K { v_i }
 ```
 *(An unconditional rule with $r.\text{elements} = \emptyset$ yields $\bigwedge^K \emptyset = \mathbf{T}$).*
 
@@ -189,11 +188,11 @@ $$\langle jur, \sigma \rangle \vdash \text{ElementsSatisfied}(r) \Downarrow v \i
 ### 2.2. The `Rule` Cartesian Record Sort
 
 ```text
-Γ ⊢ id : String           Γ ⊢ prio : Priority       Γ ⊢ elems : Set Element
-Γ ⊢ mod : Modality        Γ ⊢ act : Action          Γ ⊢ obl : Agent
-Γ ⊢ oblg : Agent          Γ ⊢ csq : M3
+Γ ⊢ id : String Γ ⊢ prio : Priority Γ ⊢ elems : Set Element
+Γ ⊢ mod : Modality Γ ⊢ act : Action Γ ⊢ obl : Agent
+Γ ⊢ oblg : Agent Γ ⊢ csq : M3
 ──────────────────────────────────────────────────────────────────────────── (Rule-Intro)
-  Γ ⊢ ⟨id, prio, elems, mod, act, obl, oblg, csq⟩ : Rule
+ Γ ⊢ ⟨id, prio, elems, mod, act, obl, oblg, csq⟩ : Rule
 ```
 
 ---
@@ -201,9 +200,9 @@ $$\langle jur, \sigma \rangle \vdash \text{ElementsSatisfied}(r) \Downarrow v \i
 ### 2.3. The `Jurisdiction` Cartesian Record Sort
 
 ```text
-Γ ⊢ id : String    Γ ⊢ prio : Priority    Γ ⊢ rules : Set Rule
+Γ ⊢ id : String Γ ⊢ prio : Priority Γ ⊢ rules : Set Rule
 ─────────────────────────────────────────────────────────────── (Jurisdiction-Intro)
-              Γ ⊢ ⟨id, prio, rules⟩ : Jurisdiction
+ Γ ⊢ ⟨id, prio, rules⟩ : Jurisdiction
 ```
 
 ---
@@ -214,30 +213,30 @@ All validity guarantees in H-KM3 are formalized as structural typing judgments o
 
 ```text
 IntraJurisdictionRuleInjectivity(jur : Jurisdiction) : Prop ≡
-  ∀ r₁ r₂ ∈ jur.rules, r₁ ≠ r₂ ⟹ r₁.priority ≠ r₂.priority
+ ∀ r₁ r₂ ∈ jur.rules, r₁ ≠ r₂ ⟹ r₁.priority ≠ r₂.priority
 
 ConflictScopedGlobalInjectivity(jur : Jurisdiction) : Prop ≡
-  ∀ r₁ r₂ ∈ jur.rules, (r₁ ≠ r₂ ∧ Conflicts(r₁, r₂) = true) ⟹
-  (HasPrecedenceOver(r₁, r₂, jur, jur) = true ⊻ HasPrecedenceOver(r₂, r₁, jur, jur) = true)
+ ∀ r₁ r₂ ∈ jur.rules, (r₁ ≠ r₂ ∧ Conflicts(r₁, r₂) = true) ⟹
+ (HasPrecedenceOver(r₁, r₂, jur, jur) = true ⊻ HasPrecedenceOver(r₂, r₁, jur, jur) = true)
 
 AcyclicNormativeDependencies(jur : Jurisdiction) : Prop ≡
-  ∀ r ∈ jur.rules, ¬ TransitiveClosure(RuleDependsOn(jur))(r, r)
+ ∀ r ∈ jur.rules, ¬ TransitiveClosure(RuleDependsOn(jur))(r, r)
 ```
 
 ```text
-  IntraJurisdictionRuleInjectivity(jur)
-  ConflictScopedGlobalInjectivity(jur)
-  AcyclicNormativeDependencies(jur)
+ IntraJurisdictionRuleInjectivity(jur)
+ ConflictScopedGlobalInjectivity(jur)
+ AcyclicNormativeDependencies(jur)
 ───────────────────────────────────────────── (Jurisdiction-WF-Intro)
-              ⊢ jur wf
+ ⊢ jur wf
 ```
 
 ```text
-  ⊢ jur wf
-  ∀ α A B, ¬ (Duty(α, A, B, jur) = M3.T ∧ Duty(negate(α), A, B, jur) = M3.T)
-  ∀ α A B, ¬ (Power(α, A, B, jur) = M3.T ∧ Power(α, A, B, jur) = M3.F)
+ ⊢ jur wf
+ ∀ α A B, ¬ (Duty(α, A, B, jur) = M3.T ∧ Duty(negate(α), A, B, jur) = M3.T)
+ ∀ α A B, ¬ (Power(α, A, B, jur) = M3.T ∧ Power(α, A, B, jur) = M3.F)
 ───────────────────────────────────────────────────────────────────────────── (ConsistentJurisdiction-Intro)
-                            ⊢ jur consistent
+ ⊢ jur consistent
 ```
 
 ### Invariant 1: Local Priority Injectivity (`IntraJurisdictionRuleInjectivity`)
@@ -253,28 +252,28 @@ AcyclicNormativeDependencies(jur : Jurisdiction) : Prop ≡
 * **Extended Dependency Graph ($G^*$)**: The graph $G^* = (V, E)$ has vertices $V = jur.\text{rules}$ and directed edges $\text{RuleDependsOn}(jur)(r_1, r_2)$ formed by two distinct legal dependency mechanisms:
 
 ```text
-r₁ ∈ jur.rules    r₂ ∈ jur.rules    RequireDuty(act, obl, oblg, exp) ∈ r₁.elements
-r₂.modality = Modality.Duty         (r₂.action ≡_Σ act) = true
+r₁ ∈ jur.rules r₂ ∈ jur.rules RequireDuty(act, obl, oblg, exp) ∈ r₁.elements
+r₂.modality = Modality.Duty (r₂.action ≡_Σ act) = true
 ────────────────────────────────────────────────────────────────────────────────────── (Dep-Duty)
-                            RuleDependsOn(jur)(r₁, r₂)
+ RuleDependsOn(jur)(r₁, r₂)
 
-r₁ ∈ jur.rules    r₂ ∈ jur.rules    RequirePower(act, obl, oblg, exp) ∈ r₁.elements
-r₂.modality = Modality.Power        (r₂.action ≡_Σ act) = true
+r₁ ∈ jur.rules r₂ ∈ jur.rules RequirePower(act, obl, oblg, exp) ∈ r₁.elements
+r₂.modality = Modality.Power (r₂.action ≡_Σ act) = true
 ────────────────────────────────────────────────────────────────────────────────────── (Dep-Power)
-                            RuleDependsOn(jur)(r₁, r₂)
+ RuleDependsOn(jur)(r₁, r₂)
 
-r₁ ∈ jur.rules    r₂ ∈ jur.rules    Conflicts(r₁, r₂) = true
+r₁ ∈ jur.rules r₂ ∈ jur.rules Conflicts(r₁, r₂) = true
 HasPrecedenceOver(r₂, r₁, jur, jur) = true
 ────────────────────────────────────────────────────────────────────────────────────── (Dep-Defeat)
-                            RuleDependsOn(jur)(r₁, r₂)
+ RuleDependsOn(jur)(r₁, r₂)
 ```
 
 * **Jurisprudential Rationale**: Guarantees total operational termination without cyclic deadlocks. Cross-contract circular conditions and defeat-prerequisite loops are rejected at compile time.
 
 ### Invariant 4: Axiom D Normative Consistency (`ConsistentJurisdiction`)
 * **Formal Definition**: $\vdash jur \ \mathbf{wf}$ holds, and simultaneously:
-  1. $\forall \alpha A B, \neg (\text{Duty}(\alpha, A, B, jur) = \mathbf{T} \land \text{Duty}(\text{negate}(\alpha), A, B, jur) = \mathbf{T})$ (no simultaneous active duty to perform and refrain).
-  2. $\forall \alpha A B, \neg (\text{Power}(\alpha, A, B, jur) = \mathbf{T} \land \text{Power}(\alpha, A, B, jur) = \mathbf{F})$ (no simultaneous active power and revoked power).
+ 1. $\forall \alpha A B, \neg (\text{Duty}(\alpha, A, B, jur) = \mathbf{T} \land \text{Duty}(\text{negate}(\alpha), A, B, jur) = \mathbf{T})$ (no simultaneous active duty to perform and refrain).
+ 2. $\forall \alpha A B, \neg (\text{Power}(\alpha, A, B, jur) = \mathbf{T} \land \text{Power}(\alpha, A, B, jur) = \mathbf{F})$ (no simultaneous active power and revoked power).
 * **Jurisprudential Rationale**: Enforces classical Kantian consistency (*ought implies can*) and institutional coherence. A system cannot assert both performance and forbearance as binding obligations, nor can it validate an institutional state mutation as both empowered and nullified.
 
 ---
@@ -284,21 +283,21 @@ HasPrecedenceOver(r₂, r₁, jur, jur) = true
 Conduct terms belong to the free algebra `Action` quotiented by the equational congruence $\equiv_\Sigma$:
 
 ```text
-Γ ⊢ name : String    Γ ⊢ actor : OptionAgent
+Γ ⊢ name : String Γ ⊢ actor : OptionAgent
 ───────────────────────────────────────────── (Act-AtomPos)
-        Γ ⊢ atomPos(name, actor) : Action
+ Γ ⊢ atomPos(name, actor) : Action
 
-Γ ⊢ name : String    Γ ⊢ actor : OptionAgent
+Γ ⊢ name : String Γ ⊢ actor : OptionAgent
 ───────────────────────────────────────────── (Act-AtomNeg)
-        Γ ⊢ atomNeg(name, actor) : Action
+ Γ ⊢ atomNeg(name, actor) : Action
 
-Γ ⊢ α : Action    Γ ⊢ β : Action
+Γ ⊢ α : Action Γ ⊢ β : Action
 ───────────────────────────────── (Act-Joint)
-      Γ ⊢ joint(α, β) : Action
+ Γ ⊢ joint(α, β) : Action
 
-Γ ⊢ α : Action    Γ ⊢ β : Action
+Γ ⊢ α : Action Γ ⊢ β : Action
 ───────────────────────────────── (Act-Elective)
-    Γ ⊢ elective(α, β) : Action
+ Γ ⊢ elective(α, β) : Action
 ```
 
 ### 4.1. Jural Dual Operator (Involution: `negate`)
@@ -315,36 +314,36 @@ $$\text{negate}(\text{elective}(\alpha, \beta)) \equiv \text{joint}(\text{negate
 The action algebra is governed by Associativity, Commutativity, Idempotence, and De Morgan Duality:
 
 ```text
-───────────────────────────── (ACI-Refl)    ───────────────────────────────── (ACI-Dual-Invol)
-        ⊢ α ≡_Σ α                             ⊢ negate(negate(α)) ≡_Σ α
+───────────────────────────── (ACI-Refl) ───────────────────────────────── (ACI-Dual-Invol)
+ ⊢ α ≡_Σ α ⊢ negate(negate(α)) ≡_Σ α
 
-        ⊢ α ≡_Σ β                                   ⊢ α ≡_Σ β    ⊢ β ≡_Σ γ
-───────────────────────────── (ACI-Symm)    ───────────────────────────────── (ACI-Trans)
-        ⊢ β ≡_Σ α                                         ⊢ α ≡_Σ γ
+ ⊢ α ≡_Σ β ⊢ α ≡_Σ β ⊢ β ≡_Σ γ
+───────────────────────────── (ACI-Symm) ───────────────────────────────── (ACI-Trans)
+ ⊢ β ≡_Σ α ⊢ α ≡_Σ γ
 
 ─────────────────────────────────────── (ACI-Comm-Joint)
-  ⊢ joint(α, β) ≡_Σ joint(β, α)
+ ⊢ joint(α, β) ≡_Σ joint(β, α)
 
 ─────────────────────────────────────── (ACI-Comm-Elect)
-  ⊢ elective(α, β) ≡_Σ elective(β, α)
+ ⊢ elective(α, β) ≡_Σ elective(β, α)
 
 ─────────────────────────────────────────────────────── (ACI-Assoc-Joint)
-  ⊢ joint(joint(α, β), γ) ≡_Σ joint(α, joint(β, γ))
+ ⊢ joint(joint(α, β), γ) ≡_Σ joint(α, joint(β, γ))
 
 ─────────────────────────────────────────────────────── (ACI-Assoc-Elect)
-  ⊢ elective(elective(α, β), γ) ≡_Σ elective(α, elective(β, γ))
+ ⊢ elective(elective(α, β), γ) ≡_Σ elective(α, elective(β, γ))
 
 ─────────────────────────────── (ACI-Idem-Joint)
-    ⊢ joint(α, α) ≡_Σ α
+ ⊢ joint(α, α) ≡_Σ α
 
 ─────────────────────────────── (ACI-Idem-Elect)
-  ⊢ elective(α, α) ≡_Σ α
+ ⊢ elective(α, α) ≡_Σ α
 
 ───────────────────────────────────────────────────────────────── (ACI-DeMorgan-Joint)
-  ⊢ negate(joint(α, β)) ≡_Σ elective(negate(α), negate(β))
+ ⊢ negate(joint(α, β)) ≡_Σ elective(negate(α), negate(β))
 
 ───────────────────────────────────────────────────────────────── (ACI-DeMorgan-Elect)
-  ⊢ negate(elective(α, β)) ≡_Σ joint(negate(α), negate(β))
+ ⊢ negate(elective(α, β)) ≡_Σ joint(negate(α), negate(β))
 ```
 
 ---
@@ -355,50 +354,48 @@ Normative detachment resolves the active legal state of a jurisdiction for a spe
 
 ### 5.1. Big-Step Operational Detachment Semantics
 
+In deontic logic, *detachment* is the step that turns conditional rules ("if $C$ holds, then $A$ owes $B$ duty $\alpha$") into an actual, live legal conclusion once the facts in $\sigma$ are known. Here, detachment breaks down any concurrent (`joint`) conduct into its components, filters the matching rules down to those whose prerequisites are all satisfied ($\mathbf{T}$) and that are not overridden by a higher-precedence rule ($\mathbf{F}$), and adopts the consequence of the single highest-priority surviving rule (or $\mathbf{U}$ if none survive).
+
 $$\langle jur, \sigma \rangle \vdash \mathcal{D}(\alpha, A, B) \Downarrow v \in \mathcal{M}_3 \qquad \langle jur, \sigma \rangle \vdash \mathcal{P}(\alpha, A, B) \Downarrow v \in \mathcal{M}_3$$
 
-Let the applicable candidate rule set for modality $m \in \{\text{Duty}, \text{Power}\}$ be:
-$$R(m, \alpha, A, B, jur) \equiv \{ r \in jur.\text{rules} \mid r.\text{modality} = m \land r.\text{obligor} = A \land r.\text{obligee} = B \land (r.\text{action} \equiv_\Sigma \alpha) \}$$
+Let the applicable candidate rule set for modality $m \in {\text{Duty}, \text{Power}}$ be:
+$$R(m, \alpha, A, B, jur) \equiv { r \in jur.\text{rules} \mid r.\text{modality} = m \land r.\text{obligor} = A \land r.\text{obligee} = B \land (r.\text{action} \equiv_\Sigma \alpha) }$$
 
 Let the active rule set be:
-$$R_{\text{active}}(m, \alpha, A, B, jur, \sigma) \equiv \{ r \in R \mid \langle jur, \sigma \rangle \vdash \text{ElementsSatisfied}(r) \Downarrow \mathbf{T} \ \land \ \langle jur, \sigma \rangle \vdash \text{IsDefeated}(r) \Downarrow \mathbf{F} \}$$
+$$R_{\text{active}}(m, \alpha, A, B, jur, \sigma) \equiv { r \in R \mid \langle jur, \sigma \rangle \vdash \text{ElementsSatisfied}(r) \Downarrow \mathbf{T} \ \land \ \langle jur, \sigma \rangle \vdash \text{IsDefeated}(r) \Downarrow \mathbf{F} }$$
 
 #### Detachment Inference Rules:
 
 ```text
-  ⟨jur, σ⟩ ⊢ Duty(X, A, B) ⇓ v₁    ⟨jur, σ⟩ ⊢ Duty(Y, A, B) ⇓ v₂
+ ⟨jur, σ⟩ ⊢ Duty(X, A, B) ⇓ v₁ ⟨jur, σ⟩ ⊢ Duty(Y, A, B) ⇓ v₂
 ─────────────────────────────────────────────────────────────────── (Detach-Duty-Joint)
-        ⟨jur, σ⟩ ⊢ Duty(joint(X, Y), A, B) ⇓ and_K(v₁, v₂)
+ ⟨jur, σ⟩ ⊢ Duty(joint(X, Y), A, B) ⇓ and_K(v₁, v₂)
 
-  ⟨jur, σ⟩ ⊢ Power(X, A, B) ⇓ v₁    ⟨jur, σ⟩ ⊢ Power(Y, A, B) ⇓ v₂
+ ⟨jur, σ⟩ ⊢ Power(X, A, B) ⇓ v₁ ⟨jur, σ⟩ ⊢ Power(Y, A, B) ⇓ v₂
 ─────────────────────────────────────────────────────────────────── (Detach-Power-Joint)
-        ⟨jur, σ⟩ ⊢ Power(joint(X, Y), A, B) ⇓ and_K(v₁, v₂)
+ ⟨jur, σ⟩ ⊢ Power(joint(X, Y), A, B) ⇓ and_K(v₁, v₂)
 
-  R_active ≠ ∅    r_top = argmax_{HasPrecedenceOver} R_active    r_top.consequence = v
+ R_active ≠ ∅ r_top = argmax_{HasPrecedenceOver} R_active r_top.consequence = v
 ─────────────────────────────────────────────────────────────────────────────────────── (Detach-Maximal)
-                      ⟨jur, σ⟩ ⊢ DetachedConsequence(R_active) ⇓ v
+ ⟨jur, σ⟩ ⊢ DetachedConsequence(R_active) ⇓ v
 
-  R_active = ∅    ∃ r ∈ R, (ElementsSatisfied(r) = M3.U ∧ IsDefeated(r) ≠ M3.T)
-─────────────────────────────────────────────────────────────────────────────────────── (Detach-Pending)
-                      ⟨jur, σ⟩ ⊢ DetachedConsequence(R_active) ⇓ M3.U
-
-  R_active = ∅    ¬ (∃ r ∈ R, ElementsSatisfied(r) = M3.U ∧ IsDefeated(r) ≠ M3.T)
-─────────────────────────────────────────────────────────────────────────────────────── (Detach-Dormant)
-                      ⟨jur, σ⟩ ⊢ DetachedConsequence(R_active) ⇓ M3.U
+ R_active = ∅
+─────────────────────────────────────────────────────────────────────────────────────── (Detach-Inactive)
+ ⟨jur, σ⟩ ⊢ DetachedConsequence(R_active) ⇓ M3.U
 ```
 
 ### 5.2. Circumscriptive Rule Defeat & The Principle of Revival
 
 A rule $r$ is defeated in jurisdiction $jur$ if and only if there exists a higher-precedence conflicting rule $r'$ that is *itself effectively active* (both prerequisite-satisfied and undefeated). This formalizes the classical jurisprudential **Principle of Revival / Repristination** (preventing void rules from acting as "zombie defeaters" against baseline obligations):
 
-$$\text{HigherConflicting}(r, jur) \equiv \{ r' \in jur.\text{rules} \mid \text{HasPrecedenceOver}(r', r, jur, jur) = \text{true} \land \text{Conflicts}(r', r) = \text{true} \}$$
+$$\text{HigherConflicting}(r, jur) \equiv { r' \in jur.\text{rules} \mid \text{HasPrecedenceOver}(r', r, jur, jur) = \text{true} \land \text{Conflicts}(r', r) = \text{true} }$$
 
 ```text
-  ∀ r' ∈ HigherConflicting(r, jur),
-  ⟨jur, σ⟩ ⊢ ElementsSatisfied(r') ⇓ v_sat(r')
-  ⟨jur, σ⟩ ⊢ IsDefeated(r') ⇓ v_def(r')
+ ∀ r' ∈ HigherConflicting(r, jur),
+ ⟨jur, σ⟩ ⊢ ElementsSatisfied(r') ⇓ v_sat(r')
+ ⟨jur, σ⟩ ⊢ IsDefeated(r') ⇓ v_def(r')
 ──────────────────────────────────────────────────────────────────────────────── (Eval-IsDefeated)
-  ⟨jur, σ⟩ ⊢ IsDefeated(r) ⇓ ⋁^K { and_K(v_sat(r'), not_M3(v_def(r'))) }
+ ⟨jur, σ⟩ ⊢ IsDefeated(r) ⇓ ⋁^K { and_K(v_sat(r'), not_M3(v_def(r'))) }
 ```
 
 ---
@@ -418,23 +415,23 @@ $$\text{HigherConflicting}(r, jur) \equiv \{ r' \in jur.\text{rules} \mid \text{
 
 #### First-Order Conduct Relations:
 * **Duty**: An affirmative or negative obligation binding an obligor towards an obligee:
-  $$\text{Duty}(\alpha, \text{obligor}, \text{obligee}, jur) \equiv \text{DetachedConsequence}(R_{\text{active}}(\text{Modality.Duty}, \alpha, \text{obligor}, \text{obligee}, jur))$$
+ $$\text{Duty}(\alpha, \text{obligor}, \text{obligee}, jur) \equiv \text{DetachedConsequence}(R_{\text{active}}(\text{Modality.Duty}, \alpha, \text{obligor}, \text{obligee}, jur))$$
 * **Claim**: The jural correlative of Duty. An entitlement held by an obligee against an obligor:
-  $$\text{Claim}(\alpha, \text{obligee}, \text{obligor}, jur) \equiv \text{Duty}(\alpha, \text{obligor}, \text{obligee}, jur)$$
+ $$\text{Claim}(\alpha, \text{obligee}, \text{obligor}, jur) \equiv \text{Duty}(\alpha, \text{obligor}, \text{obligee}, jur)$$
 * **Privilege (Liberty)**: The jural opposite of Duty. The legal freedom to perform conduct without counterparty right to judicial enforcement:
-  $$\text{Privilege}(\alpha, \text{obligor}, \text{obligee}, jur) \equiv \text{not\_M3}(\text{Duty}(\text{negate}(\alpha), \text{obligor}, \text{obligee}, jur))$$
+ $$\text{Privilege}(\alpha, \text{obligor}, \text{obligee}, jur) \equiv \text{not\_M3}(\text{Duty}(\text{negate}(\alpha), \text{obligor}, \text{obligee}, jur))$$
 * **NoRight**: The jural correlative of Privilege and opposite of Claim:
-  $$\text{NoRight}(\alpha, \text{obligee}, \text{obligor}, jur) \equiv \text{Privilege}(\alpha, \text{obligor}, \text{obligee}, jur)$$
+ $$\text{NoRight}(\alpha, \text{obligee}, \text{obligor}, jur) \equiv \text{Privilege}(\alpha, \text{obligor}, \text{obligee}, jur)$$
 
 #### Second-Order Competence Relations:
 * **Power**: Legal competence authorizing an obligor to alter the legal entitlements of an obligee:
-  $$\text{Power}(\alpha, \text{obligor}, \text{obligee}, jur) \equiv \text{DetachedConsequence}(R_{\text{active}}(\text{Modality.Power}, \alpha, \text{obligor}, \text{obligee}, jur))$$
+ $$\text{Power}(\alpha, \text{obligor}, \text{obligee}, jur) \equiv \text{DetachedConsequence}(R_{\text{active}}(\text{Modality.Power}, \alpha, \text{obligor}, \text{obligee}, jur))$$
 * **Liability**: The jural correlative of Power. The legal vulnerability to having one's status altered:
-  $$\text{Liability}(\alpha, \text{obligee}, \text{obligor}, jur) \equiv \text{Power}(\alpha, \text{obligor}, \text{obligee}, jur)$$
+ $$\text{Liability}(\alpha, \text{obligee}, \text{obligor}, jur) \equiv \text{Power}(\alpha, \text{obligor}, \text{obligee}, jur)$$
 * **Immunity**: The jural opposite of Power. Legal exemption from having one's entitlements altered by a counterparty:
-  $$\text{Immunity}(\alpha, \text{obligee}, \text{obligor}, jur) \equiv \text{not\_M3}(\text{Power}(\alpha, \text{obligor}, \text{obligee}, jur))$$
+ $$\text{Immunity}(\alpha, \text{obligee}, \text{obligor}, jur) \equiv \text{not\_M3}(\text{Power}(\alpha, \text{obligor}, \text{obligee}, jur))$$
 * **Disability**: The jural correlative of Immunity. The total absence of legal competence:
-  $$\text{Disability}(\alpha, \text{obligor}, \text{obligee}, jur) \equiv \text{Immunity}(\alpha, \text{obligee}, \text{obligor}, jur)$$
+ $$\text{Disability}(\alpha, \text{obligor}, \text{obligee}, jur) \equiv \text{Immunity}(\alpha, \text{obligee}, \text{obligor}, jur)$$
 
 ---
 
@@ -461,7 +458,7 @@ $$\text{Theorem dual\_involution}: \forall \alpha \in \text{Action}, \text{negat
 #### `not_M3_involutive`
 $$\text{Theorem not\_M3\_involutive}: \forall x \in \mathcal{M}_3, \text{not\_M3}(\text{not\_M3}(x)) = x$$
 * **Jurisprudential Rationale (Why)**: Negation of legal status in McCarthy's definedness lattice is strictly involutive ($\mathbf{T} \mapsto \mathbf{F}, \mathbf{F} \mapsto \mathbf{T}, \mathbf{U} \mapsto \mathbf{U}$).
-* **Proof Mechanics (How)**: Proven by exhaustive case analysis over the finite domain $\{\mathbf{T}, \mathbf{F}, \mathbf{U}\}$.
+* **Proof Mechanics (How)**: Proven by exhaustive case analysis over the finite domain ${\mathbf{T}, \mathbf{F}, \mathbf{U}}$.
 
 #### `action_dual_neq`
 $$\text{Theorem action\_dual\_neq}: \forall \alpha \in \text{Action}, \alpha \neq \text{negate}(\alpha)$$
@@ -620,7 +617,7 @@ $$\text{Theorem immunity\_elective\_non\_distributivity}: \exists X Y \in \text{
 ### 6.9. Theorem Group 7: Institutional Nullity & Operational Termination
 
 #### `hartian_institutional_nullity`
-$$\text{Theorem hartian\_institutional\_nullity}: \forall \{\sigma : \text{Type}\}, \forall \Delta : \text{Action} \times \text{Agent} \times \text{Agent} \times \text{Jurisdiction} \times \sigma \to \sigma,$$
+$$\text{Theorem hartian\_institutional\_nullity}: \forall {\sigma : \text{Type}}, \forall \Delta : \text{Action} \times \text{Agent} \times \text{Agent} \times \text{Jurisdiction} \times \sigma \to \sigma,$$
 $$(\forall \alpha \text{ obl oblg } jur \ st, \text{Power}(\alpha, \text{obl}, \text{oblg}, jur) \neq \mathbf{T} \implies \Delta(\alpha, \text{obl}, \text{oblg}, jur, st) = st) \implies$$
 $$\forall \alpha A B jur st, \text{Power}(\alpha, A, B, jur) \neq \mathbf{T} \implies \Delta(\alpha, A, B, jur, st) = st$$
 * **Jurisprudential Rationale (Why)**: Formalizes H.L.A. Hart's doctrine of *Institutional Nullity*. When an agent acts without secondary legal power ($\text{Power} \neq \mathbf{T}$), their action is not a contractual breach ($\mathbf{F}$), but an institutional nullity—a complete identity transformation on state $st$.
@@ -689,7 +686,7 @@ This shields contracts from the paradoxes of material implication. Standard cont
 ### 7.2. Circumscriptive Rule Defeat & The Principle of Revival (`IsDefeated`)
 A rule $r$ is defeated in jurisdiction $jur$ if and only if there exists a higher-precedence conflicting rule $r'$ that is *itself effectively active* (both prerequisite-satisfied and undefeated). This mechanizes the classical jurisprudential **Principle of Revival / Repristination**:
 
-$$\text{IsDefeated}(r : \text{Rule}, jur : \text{Jurisdiction}) : \mathcal{M}_3 \equiv \bigvee^K \{ \text{EffectiveCondition}(r', jur) \mid r' \in jur.\text{rules}, \text{HasPrecedenceOver}(r', r, jur, jur) = \text{true} \land \text{Conflicts}(r', r) = \text{true} \}$$
+$$\text{IsDefeated}(r : \text{Rule}, jur : \text{Jurisdiction}) : \mathcal{M}_3 \equiv \bigvee^K { \text{EffectiveCondition}(r', jur) \mid r' \in jur.\text{rules}, \text{HasPrecedenceOver}(r', r, jur, jur) = \text{true} \land \text{Conflicts}(r', r) = \text{true} }$$
 $$\text{EffectiveCondition}(r : \text{Rule}, jur : \text{Jurisdiction}) : \mathcal{M}_3 \equiv \text{and\_K}(\text{ElementsSatisfied}(r, jur), \text{not\_M3}(\text{IsDefeated}(r, jur)))$$
 
 ### 7.3. Complete Connective Truth Table
@@ -721,10 +718,10 @@ The theoretical upper bound on both **Static Well-Formedness Validation** and **
 1. **Invariant 1 (Local Priority Injectivity)**: Pairwise priority checks across $N$ rules execute in **$O(N \log N) \subseteq O(N^2)$**.
 2. **Invariant 2 (Conflict Decidability)**: Evaluating $\text{Conflicts}(r_1, r_2)$ across all unordered rule pairs inspects $N(N - 1)/2$ pairs in **$O(N^2)$**.
 3. **Invariant 3 (Acyclicity of $G^*$)**:
-   * Prerequisite Edges: $|E_{\text{prereq}}| \le K \cdot N = O(N)$.
-   * Defeat Edges: $|E_{\text{defeat}}| \le N(N - 1)/2 = O(N^2)$.
-   * Total Graph Size: $|V| = N$, $|E| \le O(N^2)$.
-   * Cycle Detection (Tarjan or Kahn): $O(|V| + |E|) =$ **$O(N^2)$**.
+ * Prerequisite Edges: $|E_{\text{prereq}}| \le K \cdot N = O(N)$.
+ * Defeat Edges: $|E_{\text{defeat}}| \le N(N - 1)/2 = O(N^2)$.
+ * Total Graph Size: $|V| = N$, $|E| \le O(N^2)$.
+ * Cycle Detection (Tarjan or Kahn): $O(|V| + |E|) =$ **$O(N^2)$**.
 
 Sum of static checks: $O(N \log N) + O(N^2) + O(N^2) =$ **$O(N^2)$**.
 
@@ -733,7 +730,7 @@ Because Invariant 3 guarantees that $G^*$ is a Directed Acyclic Graph (DAG), exe
 1. **Topological Sort**: Computable in $O(|V| + |E|) = O(N^2)$.
 2. **Bottom-Up Element Evaluation**: Visiting rules along $\pi$, evaluating $\text{ElementsSatisfied}(r)$ reads precomputed prerequisite values in $O(1)$. Across all $N$ rules: $N \cdot O(K) =$ **$O(N)$**.
 3. **Bottom-Up Defeat Evaluation**: Evaluating $\text{IsDefeated}(r)$ inspects incoming defeat edges. Across the entire traversal:
-   $$\sum_{r \in V} \text{deg}_{\text{in}}^{\text{defeat}}(r) = |E_{\text{defeat}}| \le O(N^2)$$
+ $$\sum_{r \in V} \text{deg}_{\text{in}}^{\text{defeat}}(r) = |E_{\text{defeat}}| \le O(N^2)$$
 4. **Priority Supremum**: Scanning applicable active rules via argmax runs in **$O(N)$**.
 
 Total dynamic detachment under memoization: $O(N^2) + O(N) + O(N^2) + O(N) =$ **$O(N^2)$**.
@@ -745,10 +742,10 @@ Total dynamic detachment under memoization: $O(N^2) + O(N) + O(N^2) + O(N) =$ **
 | Legal Concept | H-KM3 Formal Notation | Mathematical Status & Formal Semantics |
 | :--- | :--- | :--- |
 | **Non-Self-Duality** | $\neg (\alpha \equiv_\Sigma \text{negate}(\alpha))$ | **Proven Metatheorem (0 Axioms)**: Intrinsic algebraic property of conduct terms under jural involution. |
-| **Truth Lattice (M3)** | $\{\mathbf{T}, \mathbf{F}, \mathbf{U}\}$ | McCarthy definedness lattice: $\mathbf{T}$ = Active/Compliant, $\mathbf{F}$ = Breached/Revoked, $\mathbf{U}$ = Dormant/Excused. |
+| **Truth Lattice (M3)** | ${\mathbf{T}, \mathbf{F}, \mathbf{U}}$ | McCarthy definedness lattice: $\mathbf{T}$ = Active/Compliant, $\mathbf{F}$ = Breached/Revoked, $\mathbf{U}$ = Dormant/Excused. |
 | **Agential Sort** | `Agent` | Open foundational sort of discrete legal persons with decidable identity. |
 | **Agential Attribution**| `OptionAgent ::= None \| Some(A)` | Nullable attribution distinguishing impersonal events / acts of God (`None`) from deliberate conduct (`Some(A)`). |
-| **Discrete Priority** | $\text{Priority} \equiv \mathbb{Z} \cup \{+\infty, -\infty\}$ | Extended discrete integer ranks supporting boundary bounds $\{+\infty, -\infty\}$. |
+| **Discrete Priority** | $\text{Priority} \equiv \mathbb{Z} \cup {+\infty, -\infty}$ | Extended discrete integer ranks supporting boundary bounds ${+\infty, -\infty}$. |
 | **Preemption Order** | $\text{HasPrecedenceOver}(r_1, r_2, j_1, j_2)$ | Strict binary preemption relation: Lex Superior dominating Lex Specialis across or within jurisdictions. |
 | **The Normative Order** | $\text{Jurisdiction} \equiv \langle \text{id}, \text{priority}, \text{rules} \rangle$ | Autonomous formal legal order pairing a priority rank with an active rule set. |
 | **Prerequisite Elements**| `Element` | Inductive prerequisite terms querying empirical conduct occurrences (`RequireAction`), powers (`RequirePower`), or duties (`RequireDuty`). |

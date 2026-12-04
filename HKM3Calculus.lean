@@ -564,12 +564,7 @@ mutual
         )
         match argmaxRule jur R_active with
         | some r_top => r_top.consequence
-        | none =>
-          let hasPending := R.any (fun r =>
-            evalElemSat jur depth callStack r == M3.U &&
-            evalDefeated jur depth callStack r != M3.T
-          )
-          if hasPending then M3.U else M3.U
+        | none => M3.U
 
   def evalPower (jur : Jurisdiction) (depth : Nat) (callStack : List String) (α : Action) (A B : Agent) : M3 :=
     match depth with
@@ -591,12 +586,7 @@ mutual
         )
         match argmaxRule jur R_active with
         | some r_top => r_top.consequence
-        | none =>
-          let hasPending := R.any (fun r =>
-            evalElemSat jur depth callStack r == M3.U &&
-            evalDefeated jur depth callStack r != M3.T
-          )
-          if hasPending then M3.U else M3.U
+        | none => M3.U
 end
 
 theorem cycle_checker_truncation (jur : Jurisdiction) (depth : Nat) (callStack : List String) (r : Rule)
