@@ -20,10 +20,10 @@ import HKM3Calculus
   ============================================================================
 -/
 
-def fmtM3 : M3 → String
-  | M3.T => "T [Active / Compliant / Bound]"
-  | M3.F => "F [Extinguished / Discharged / Breached / Falsified]"
-  | M3.U => "U [Dormant / Suspended / Excused / Nullity]"
+def fmtPosition : Except EvaluationError Bool → String
+  | .ok true => "T [Relation established]"
+  | .ok false => "F [Relation not established]"
+  | .error err => s!"Evaluation error: {repr err}"
 
 def fmtValidationError : ValidationError → String
   | ValidationError.duplicatePriority r₁ r₂ =>
@@ -76,21 +76,21 @@ def showcase1 : IO Unit := do
   let rDefault : Rule := {
     id := "Clause_5.1_DeliveryDefault", priority := Priority.fin 10, elements := [],
     modality := Modality.Duty, action := actDeliver, obligor := Agent.Provider,
-    obligee := Agent.Client, consequence := M3.T
+    obligee := Agent.Client, consequence := true
   }
 
   -- Rule 2: Force Majeure exception (Priority 20, higher rank)
   -- Conditioned on an empirical boundary action: Embargo signal is verified (T)
   let rForceMajeureActive : Rule := {
     id := "Clause_22.1_ForceMajeure", priority := Priority.fin 20,
-    elements := [Element.RequireAction actEmbargo M3.T M3.T], modality := Modality.Duty,
+    elements := [Element.RequireAction actEmbargo true], modality := Modality.Duty,
     action := actDeliver, obligor := Agent.Provider, obligee := Agent.Client,
-    consequence := M3.F
+    consequence := false
   }
 
   let jurCrisis : Jurisdiction := {
     id := "SupplyContract_Crisis", priority := Priority.fin 0,
-    rules := [rDefault, rForceMajeureActive]
+    rules := [rDefault, rForceMajeureActive], observe := fun act => act == actEmbargo
   }
 
   match validateJurisdiction jurCrisis with
@@ -99,7 +99,7 @@ def showcase1 : IO Unit := do
   | Except.ok () =>
     IO.println s!"STATUS: Jurisdiction verified (JurisdictionIsWellFormed = {JurisdictionIsWellFormed jurCrisis})."
     let res := Duty actDeliver Agent.Provider Agent.Client jurCrisis
-    IO.println s!"Evaluated Duty(deliver_microchips): {fmtM3 res}"
+    IO.println s!"Evaluated Duty(deliver_microchips): {fmtPosition res}"
     IO.println "EXPLANATION: The higher-priority exception (prio 20) defeated the default"
     IO.println "rule (prio 10), extinguishing the duty without classical modal collapse.\n"
 
@@ -140,19 +140,20 @@ def showcase2 : IO Unit := do
   let rPrimary : Rule := {
     id := "Lease_Clause_3_Rent", priority := Priority.fin 10, elements := [],
     modality := Modality.Duty, action := actRent, obligor := Agent.Alice,
-    obligee := Agent.Bob, consequence := M3.T
+    obligee := Agent.Bob, consequence := true
   }
 
   -- Rule 2: Secondary remedial duty to pay penalty upon default fact (Priority 20, distinct rank)
   let rRemedial : Rule := {
     id := "Lease_Clause_18_Penalty", priority := Priority.fin 20,
-    elements := [Element.RequireAction actDefault M3.T M3.T], -- Breach event verified
+    elements := [Element.RequireAction actDefault true], -- Breach event verified
     modality := Modality.Duty, action := actPenalty, obligor := Agent.Alice,
-    obligee := Agent.Bob, consequence := M3.T
+    obligee := Agent.Bob, consequence := true
   }
 
   let jurLease : Jurisdiction := {
-    id := "CommercialLease", priority := Priority.fin 0, rules := [rPrimary, rRemedial]
+    id := "CommercialLease", priority := Priority.fin 0, rules := [rPrimary, rRemedial],
+    observe := fun act => act == actDefault
   }
 
   match validateJurisdiction jurLease with
@@ -164,9 +165,9 @@ def showcase2 : IO Unit := do
     let dutyPenalty := Duty actPenalty Agent.Alice Agent.Bob jurLease
     let claimBob    := Claim actPenalty Agent.Bob Agent.Alice jurLease
 
-    IO.println s!"Primary Duty (Pay Rent):       {fmtM3 dutyRent}"
-    IO.println s!"Secondary Duty (Pay Penalty):   {fmtM3 dutyPenalty}"
-    IO.println s!"Bob's Correlative Claim-Right:  {fmtM3 claimBob}"
+    IO.println s!"Primary Duty (Pay Rent):       {fmtPosition dutyRent}"
+    IO.println s!"Secondary Duty (Pay Penalty):   {fmtPosition dutyPenalty}"
+    IO.println s!"Bob's Correlative Claim-Right:  {fmtPosition claimBob}"
     IO.println "EXPLANATION: Both primary and secondary obligations are simultaneously active."
     IO.println "Remedial independence ensures secondary sanctions do not defeat primary duties.\n"
 
@@ -190,13 +191,13 @@ def showcase3 : IO Unit := do
   let rAlicePay : Rule := {
     id := "Loan_Sec1_AliceSeveralLiability", priority := Priority.fin 10, elements := [],
     modality := Modality.Duty, action := actRepay, obligor := Agent.Alice,
-    obligee := Agent.Provider, consequence := M3.T
+    obligee := Agent.Provider, consequence := true
   }
   -- Rule 2: Bob's primary several obligation to repay
   let rBobPay : Rule := {
     id := "Loan_Sec1_BobSeveralLiability", priority := Priority.fin 11, elements := [],
     modality := Modality.Duty, action := actRepay, obligor := Agent.Bob,
-    obligee := Agent.Provider, consequence := M3.T
+    obligee := Agent.Provider, consequence := true
   }
 
   -- --------------------------------------------------------------------------
@@ -205,22 +206,16 @@ def showcase3 : IO Unit := do
   -- Rule 3: Discharge Exception for Bob if Alice repays (defeats Rule 2)
   let rBobDischargedOnAlice_Pre : Rule := {
     id := "Loan_Sec2_BobDischargedOnAlicePayment", priority := Priority.fin 20,
-    elements := [Element.RequireAction actAlicePaid M3.F M3.T], -- Unfulfilled in Phase A
+    elements := [Element.RequireAction actAlicePaid true], -- Unfulfilled in Phase A
     modality := Modality.Duty, action := actRepay, obligor := Agent.Bob,
-    obligee := Agent.Provider, consequence := M3.F
-  }
-  let rBobDischargedOnAlice_Active : Rule := {
-    id := "Loan_Sec2_BobDischargedOnAlicePayment", priority := Priority.fin 20,
-    elements := [Element.RequireAction actAlicePaid M3.T M3.T], -- Satisfied in Phase B
-    modality := Modality.Duty, action := actRepay, obligor := Agent.Bob,
-    obligee := Agent.Provider, consequence := M3.F
+    obligee := Agent.Provider, consequence := false
   }
   -- Rule 4: Discharge Exception for Alice if Bob repays (defeats Rule 1)
   let rAliceDischargedOnBob_Pre : Rule := {
     id := "Loan_Sec2_AliceDischargedOnBobPayment", priority := Priority.fin 21,
-    elements := [Element.RequireAction actBobPaid M3.F M3.T],   -- Unfulfilled in Phase A & B
+    elements := [Element.RequireAction actBobPaid true],   -- Unfulfilled in Phase A & B
     modality := Modality.Duty, action := actRepay, obligor := Agent.Alice,
-    obligee := Agent.Provider, consequence := M3.F
+    obligee := Agent.Provider, consequence := false
   }
 
   -- --------------------------------------------------------------------------
@@ -229,22 +224,16 @@ def showcase3 : IO Unit := do
   -- Rule 5: Alice's obligation is discharged upon her own full payment (defeats Rule 1)
   let rAliceDischargedOnOwn_Pre : Rule := {
     id := "Loan_Sec2_AliceDischargedOnOwnPayment", priority := Priority.fin 22,
-    elements := [Element.RequireAction actAlicePaid M3.F M3.T], -- Unfulfilled in Phase A
+    elements := [Element.RequireAction actAlicePaid true], -- Unfulfilled in Phase A
     modality := Modality.Duty, action := actRepay, obligor := Agent.Alice,
-    obligee := Agent.Provider, consequence := M3.F
-  }
-  let rAliceDischargedOnOwn_Active : Rule := {
-    id := "Loan_Sec2_AliceDischargedOnOwnPayment", priority := Priority.fin 22,
-    elements := [Element.RequireAction actAlicePaid M3.T M3.T], -- Satisfied in Phase B
-    modality := Modality.Duty, action := actRepay, obligor := Agent.Alice,
-    obligee := Agent.Provider, consequence := M3.F
+    obligee := Agent.Provider, consequence := false
   }
   -- Rule 6: Bob's obligation is discharged upon his own full payment (defeats Rule 2)
   let rBobDischargedOnOwn_Pre : Rule := {
     id := "Loan_Sec2_BobDischargedOnOwnPayment", priority := Priority.fin 23,
-    elements := [Element.RequireAction actBobPaid M3.F M3.T],   -- Unfulfilled in Phase A & B
+    elements := [Element.RequireAction actBobPaid true],   -- Unfulfilled in Phase A & B
     modality := Modality.Duty, action := actRepay, obligor := Agent.Bob,
-    obligee := Agent.Provider, consequence := M3.F
+    obligee := Agent.Provider, consequence := false
   }
 
   -- ==========================================================================
@@ -256,7 +245,7 @@ def showcase3 : IO Unit := do
       rAlicePay, rBobPay,
       rBobDischargedOnAlice_Pre, rAliceDischargedOnBob_Pre,
       rAliceDischargedOnOwn_Pre, rBobDischargedOnOwn_Pre
-    ]
+    ], observe := fun _ => false
   }
 
   match validateJurisdiction jurPrePayment with
@@ -269,40 +258,40 @@ def showcase3 : IO Unit := do
     let claimVsAliceA := Claim actRepay Agent.Provider Agent.Alice jurPrePayment
     let privAliceA  := Privilege actRepay Agent.Alice Agent.Provider jurPrePayment
     let privAliceRefrainA := Privilege actRefrain Agent.Alice Agent.Provider jurPrePayment
-    IO.println s!"    Alice's Several Duty to Repay:       {fmtM3 dAliceA}"
-    IO.println s!"    Bank's Correlative Claim vs Alice:   {fmtM3 claimVsAliceA}"
-    IO.println s!"    Alice's Privilege to Repay: {fmtM3 privAliceA}"
-    IO.println s!"    Alice's Privilege to REFRAIN: {fmtM3 privAliceRefrainA}"
+    IO.println s!"    Alice's Several Duty to Repay:       {fmtPosition dAliceA}"
+    IO.println s!"    Bank's Correlative Claim vs Alice:   {fmtPosition claimVsAliceA}"
+    IO.println s!"    Alice's Privilege to Repay: {fmtPosition privAliceA}"
+    IO.println s!"    Alice's Privilege to REFRAIN: {fmtPosition privAliceRefrainA}"
 
     IO.println "  -- Co-Debtor 2: Bob's First-Order Position --"
     let dBobA       := Duty actRepay Agent.Bob Agent.Provider jurPrePayment
     let claimVsBobA := Claim actRepay Agent.Provider Agent.Bob jurPrePayment
     let privBobA    := Privilege actRepay Agent.Bob Agent.Provider jurPrePayment
     let privBobRefrainA := Privilege actRefrain Agent.Bob Agent.Provider jurPrePayment
-    IO.println s!"    Bob's Several Duty to Repay:         {fmtM3 dBobA}"
-    IO.println s!"    Bank's Correlative Claim vs Bob:     {fmtM3 claimVsBobA}"
-    IO.println s!"    Bob's Privilege to Repay:   {fmtM3 privBobA}"
-    IO.println s!"    Bob's Privilege to REFRAIN: {fmtM3 privBobRefrainA}"
+    IO.println s!"    Bob's Several Duty to Repay:         {fmtPosition dBobA}"
+    IO.println s!"    Bank's Correlative Claim vs Bob:     {fmtPosition claimVsBobA}"
+    IO.println s!"    Bob's Privilege to Repay:   {fmtPosition privBobA}"
+    IO.println s!"    Bob's Privilege to REFRAIN: {fmtPosition privBobRefrainA}"
 
     IO.println "  -- Second-Order Hohfeldian Competence / Liability Positions --"
     let liabAliceA := Liability actRepay Agent.Alice Agent.Provider jurPrePayment
     let liabBobA   := Liability actRepay Agent.Bob Agent.Provider jurPrePayment
-    IO.println s!"    Alice's Second-Order Hohfeldian Liability: {fmtM3 liabAliceA}"
-    IO.println s!"    Bob's Second-Order Hohfeldian Liability:   {fmtM3 liabBobA}"
+    IO.println s!"    Alice's Second-Order Hohfeldian Liability: {fmtPosition liabAliceA}"
+    IO.println s!"    Bob's Second-Order Hohfeldian Liability:   {fmtPosition liabBobA}"
     IO.println "  ANALYSIS: Both co-promisors are independently and actively bound (T)."
     IO.println "  The creditor holds concurrent claims of $100k against each distinct estate.\n"
 
   -- ==========================================================================
   -- PHASE B: ALICE TENDERS FULL REPAYMENT ($100k Tender Verified)
   -- ==========================================================================
-  -- Rules 3 and 5 are now activated via empirical boundary signals (actAlicePaid = M3.T)
+  -- The rules are unchanged: only the snapshot observation function changes.
   let jurPostPayment : Jurisdiction := {
     id := "SyndicatedLoan_PostPayment", priority := Priority.fin 0,
     rules := [
       rAlicePay, rBobPay,
-      rBobDischargedOnAlice_Active, rAliceDischargedOnBob_Pre,
-      rAliceDischargedOnOwn_Active, rBobDischargedOnOwn_Pre
-    ]
+      rBobDischargedOnAlice_Pre, rAliceDischargedOnBob_Pre,
+      rAliceDischargedOnOwn_Pre, rBobDischargedOnOwn_Pre
+    ], observe := fun act => act == actAlicePaid
   }
 
   match validateJurisdiction jurPostPayment with
@@ -315,26 +304,26 @@ def showcase3 : IO Unit := do
     let claimVsAliceB := Claim actRepay Agent.Provider Agent.Alice jurPostPayment
     let privAliceB  := Privilege actRepay Agent.Alice Agent.Provider jurPostPayment
     let privAliceRefrainB := Privilege actRefrain Agent.Alice Agent.Provider jurPostPayment
-    IO.println s!"    Alice's Residual Duty to Repay:      {fmtM3 dAliceB}"
-    IO.println s!"    Bank's Residual Claim vs Alice:      {fmtM3 claimVsAliceB}"
-    IO.println s!"    Alice's Privilege to Repay:         {fmtM3 privAliceB}"
-    IO.println s!"    Alice's Privilege to REFRAIN: {fmtM3 privAliceRefrainB}"
+    IO.println s!"    Alice's Residual Duty to Repay:      {fmtPosition dAliceB}"
+    IO.println s!"    Bank's Residual Claim vs Alice:      {fmtPosition claimVsAliceB}"
+    IO.println s!"    Alice's Privilege to Repay:         {fmtPosition privAliceB}"
+    IO.println s!"    Alice's Privilege to REFRAIN: {fmtPosition privAliceRefrainB}"
 
     IO.println "  -- Co-Debtor 2: Bob's Post-Payment Position (Discharged by Single Satisfaction) --"
     let dBobB       := Duty actRepay Agent.Bob Agent.Provider jurPostPayment
     let claimVsBobB := Claim actRepay Agent.Provider Agent.Bob jurPostPayment
     let privBobB    := Privilege actRepay Agent.Bob Agent.Provider jurPostPayment
     let privBobRefrainB := Privilege actRefrain Agent.Bob Agent.Provider jurPostPayment
-    IO.println s!"    Bob's Residual Duty to Repay:        {fmtM3 dBobB}"
-    IO.println s!"    Bank's Residual Claim vs Bob:        {fmtM3 claimVsBobB}"
-    IO.println s!"    Bob's Privilege to Repay:           {fmtM3 privBobB}"
-    IO.println s!"    Bob's Privilege to REFRAIN:  {fmtM3 privBobRefrainB}"
+    IO.println s!"    Bob's Residual Duty to Repay:        {fmtPosition dBobB}"
+    IO.println s!"    Bank's Residual Claim vs Bob:        {fmtPosition claimVsBobB}"
+    IO.println s!"    Bob's Privilege to Repay:           {fmtPosition privBobB}"
+    IO.println s!"    Bob's Privilege to REFRAIN:  {fmtPosition privBobRefrainB}"
 
     IO.println "  -- Second-Order Hohfeldian Competence / Liability Positions --"
     let liabAliceB := Liability actRepay Agent.Alice Agent.Provider jurPostPayment
     let liabBobB   := Liability actRepay Agent.Bob Agent.Provider jurPostPayment
-    IO.println s!"    Alice's Second-Order Hohfeldian Liability: {fmtM3 liabAliceB}"
-    IO.println s!"    Bob's Second-Order Hohfeldian Liability:   {fmtM3 liabBobB}"
+    IO.println s!"    Alice's Second-Order Hohfeldian Liability: {fmtPosition liabAliceB}"
+    IO.println s!"    Bob's Second-Order Hohfeldian Liability:   {fmtPosition liabBobB}"
 
     IO.println subHr
     IO.println "EXPLANATION OF THE COMPLETE JURAL TRANSFORMATION:"
@@ -343,7 +332,7 @@ def showcase3 : IO Unit := do
     IO.println "  2. Zero False Breach: Bob's duty resolves to F (Extinguished / Discharged)"
     IO.println "     without triggering default covenants, penalties, or credit impairment."
     IO.println "  3. Mathematical Soundness: All 6 rules maintain distinct priority ranks,"
-    IO.println "     preserving strict acyclicity in G* and 0 axioms in the proof kernel.\n"
+    IO.println "     and the extended dependency graph passes the acyclicity check.\n"
 
 
 -- ============================================================================
@@ -363,11 +352,10 @@ def showcase3 : IO Unit := do
 
   THE H-KM3 RESOLUTION:
   H-KM3 formalizes Second-Order competence via `Modality.Power`.
-  When Provider is compliant (breach signal = F), Client's `Power` evaluates to M3.U
-  (unauthorized / dormant).
-  Provider's correlative `Immunity` evaluates to `not_M3(M3.U) = M3.U`.
-  By Theorem `hartian_institutional_nullity`, any institutional state transition
-  function Δ guarded by `Power` executes as an idempotent identity morphism (no-op).
+  When Provider is compliant (breach signal = F), no power is established.
+  Normative silence does not establish the Provider's immunity either.
+  By Theorem `hartian_institutional_nullity`, an institutional state transition
+  function Δ with the stated guard is the identity when power is absent.
 -/
 def showcase4 : IO Unit := do
   IO.println hr
@@ -380,13 +368,14 @@ def showcase4 : IO Unit := do
   -- Power Rule: Client may terminate IF Provider is in material breach
   let rPowerCompliant : Rule := {
     id := "MSA_Clause_14.2", priority := Priority.fin 50,
-    elements := [Element.RequireAction actBreach M3.F M3.T], -- Fact: Provider is compliant (signal = F)!
+    elements := [Element.RequireAction actBreach true], -- Breach is not observed in this snapshot.
     modality := Modality.Power, action := actTerminate, obligor := Agent.Client,
-    obligee := Agent.Provider, consequence := M3.T
+    obligee := Agent.Provider, consequence := true
   }
 
   let jurMSA : Jurisdiction := {
-    id := "MSA_Agreement", priority := Priority.fin 0, rules := [rPowerCompliant]
+    id := "MSA_Agreement", priority := Priority.fin 0, rules := [rPowerCompliant],
+    observe := fun _ => false
   }
 
   match validateJurisdiction jurMSA with
@@ -398,11 +387,11 @@ def showcase4 : IO Unit := do
     let imm := Immunity actTerminate Agent.Provider Agent.Client jurMSA
     let dis := Disability actTerminate Agent.Client Agent.Provider jurMSA
 
-    IO.println s!"Client's Legal Power to Terminate: {fmtM3 pwr}"
-    IO.println s!"Client's Correlative Disability:   {fmtM3 dis}"
-    IO.println s!"Provider's Protective Immunity:    {fmtM3 imm}"
+    IO.println s!"Client's Legal Power to Terminate: {fmtPosition pwr}"
+    IO.println s!"Client's Correlative Disability:   {fmtPosition dis}"
+    IO.println s!"Provider's Protective Immunity:    {fmtPosition imm}"
     IO.println "EXPLANATION: Because Provider is compliant, Client possesses no legal power."
-    IO.println "Any attempted state transition Δ executes as an institutional nullity.\n"
+    IO.println "A state transition Δ with the required guard is an institutional nullity.\n"
 
 
 -- ============================================================================
@@ -424,7 +413,7 @@ def showcase4 : IO Unit := do
   The expression `(mail ∨ burn)` is a strict type/sort error.
   A rule commanding `Duty(mail_letter)` is indexed under canonical conduct equivalence.
   Querying `Duty(elective(mail, burn))` finds no matching canonical rule and evaluates
-  strictly to M3.U (Dormant).
+  to false because no applicable rule establishes the elective duty.
   By Theorem 5A (`theorem_ross_shield_duty`), disjunction does NOT distribute.
 -/
 def showcase5 : IO Unit := do
@@ -440,11 +429,12 @@ def showcase5 : IO Unit := do
   let rMail : Rule := {
     id := "Postal_Clause_1", priority := Priority.fin 10, elements := [],
     modality := Modality.Duty, action := actMail, obligor := Agent.Alice,
-    obligee := Agent.Bob, consequence := M3.T
+    obligee := Agent.Bob, consequence := true
   }
 
   let jurPostal : Jurisdiction := {
-    id := "PostOffice", priority := Priority.fin 0, rules := [rMail]
+    id := "PostOffice", priority := Priority.fin 0, rules := [rMail],
+    observe := fun _ => false
   }
 
   match validateJurisdiction jurPostal with
@@ -455,8 +445,8 @@ def showcase5 : IO Unit := do
     let dMail := Duty actMail Agent.Alice Agent.Bob jurPostal
     let dRoss := Duty actElective Agent.Alice Agent.Bob jurPostal
 
-    IO.println s!"Query 1: Duty(mail_letter)               = {fmtM3 dMail}"
-    IO.println s!"Query 2: Duty(elective(mail, burn))       = {fmtM3 dRoss}"
+    IO.println s!"Query 1: Duty(mail_letter)               = {fmtPosition dMail}"
+    IO.println s!"Query 2: Duty(elective(mail, burn))       = {fmtPosition dRoss}"
     IO.println "EXPLANATION: Alternative performance does not weaken disjunctively."
     IO.println "Alice is bound to mail the letter; the elective term receives zero detachment."
     IO.println "Ross's Paradox is completely dissolved at the type level.\n"
@@ -499,34 +489,34 @@ def showcase6 : IO Unit := do
   -- Rule 1: Build facility (Priority 10), conditioned on Easement (Duty 2)
   let r1 : Rule := {
     id := "Rule_1_Build", priority := Priority.fin 10,
-    elements := [Element.RequireDuty actEasement Agent.Bob Agent.Alice M3.T],
+    elements := [Element.RequireDuty actEasement Agent.Bob Agent.Alice true],
     modality := Modality.Duty, action := actBuild, obligor := Agent.Alice,
-    obligee := Agent.Bob, consequence := M3.T
+    obligee := Agent.Bob, consequence := true
   }
   -- Rule 2: Grant easement (Priority 12, unconditional)
   let r2 : Rule := {
     id := "Rule_2_Easement", priority := Priority.fin 12, elements := [],
     modality := Modality.Duty, action := actEasement, obligor := Agent.Bob,
-    obligee := Agent.Alice, consequence := M3.T
+    obligee := Agent.Alice, consequence := true
   }
   -- Rule 3: Revoke Easement (negate actEasement, Priority 22). Defeats Rule 2 (22 > 12)! Conditioned on Rule 1!
   let r3 : Rule := {
     id := "Rule_3_OverrideEasement", priority := Priority.fin 22,
-    elements := [Element.RequireDuty actBuild Agent.Alice Agent.Bob M3.T],
+    elements := [Element.RequireDuty actBuild Agent.Alice Agent.Bob true],
     modality := Modality.Duty, action := negate actEasement, obligor := Agent.Bob,
-    obligee := Agent.Alice, consequence := M3.T
+    obligee := Agent.Alice, consequence := true
   }
   -- Rule 4: Stop-Notice (negate actBuild, Priority 20). Defeats Rule 1 (20 > 10)! Conditioned on Rule 2!
   let r4 : Rule := {
     id := "Rule_4_StopNotice", priority := Priority.fin 20,
-    elements := [Element.RequireDuty actEasement Agent.Bob Agent.Alice M3.T],
+    elements := [Element.RequireDuty actEasement Agent.Bob Agent.Alice true],
     modality := Modality.Duty, action := negate actBuild, obligor := Agent.Alice,
-    obligee := Agent.Bob, consequence := M3.T
+    obligee := Agent.Bob, consequence := true
   }
 
   let jurDeadlock : Jurisdiction := {
     id := "Deadlock_Deed", priority := Priority.fin 0,
-    rules := [r1, r2, r3, r4]
+    rules := [r1, r2, r3, r4], observe := fun _ => false
   }
 
   IO.println "VALIDATION PIPELINE: Checking 'Deadlock_Deed' against Invariant 3..."
@@ -575,26 +565,26 @@ def showcase7 : IO Unit := do
   let rBaseline : Rule := {
     id := "Clause_12.1_BaselineNotice", priority := Priority.fin 10, elements := [],
     modality := Modality.Duty, action := actNotice, obligor := Agent.Alice,
-    obligee := Agent.Bob, consequence := M3.T
+    obligee := Agent.Bob, consequence := true
   }
 
   -- Rule 2: 7-day amendment (Priority 20, conflicts with Rule 1)
   let rAmendment : Rule := {
     id := "Amendment_1_ShortNotice", priority := Priority.fin 20, elements := [],
     modality := Modality.Duty, action := actNotice, obligor := Agent.Alice,
-    obligee := Agent.Bob, consequence := M3.F -- Negates baseline 30-day compliance
+    obligee := Agent.Bob, consequence := false -- Negates baseline 30-day compliance
   }
 
   -- Rule 3: Statutory Ban on short notice (Priority 30, defeats Amendment)
   let rStatute : Rule := {
     id := "Statute_Sec_5_MandatoryNotice", priority := Priority.fin 30, elements := [],
     modality := Modality.Duty, action := actNotice, obligor := Agent.Alice,
-    obligee := Agent.Bob, consequence := M3.T -- Enforces statutory baseline, striking Rule 2
+    obligee := Agent.Bob, consequence := true -- Enforces statutory baseline, striking Rule 2
   }
 
   let jurContract : Jurisdiction := {
     id := "EmploymentAgreement", priority := Priority.fin 0,
-    rules := [rBaseline, rAmendment, rStatute]
+    rules := [rBaseline, rAmendment, rStatute], observe := fun _ => false
   }
 
   match validateJurisdiction jurContract with
@@ -603,10 +593,10 @@ def showcase7 : IO Unit := do
   | Except.ok () =>
     IO.println s!"STATUS: Jurisdiction verified (JurisdictionIsWellFormed = true)."
     let dNotice := Duty actNotice Agent.Alice Agent.Bob jurContract
-    IO.println s!"Evaluated Contractual Duty: {fmtM3 dNotice}"
+    IO.println s!"Evaluated Contractual Duty: {fmtPosition dNotice}"
     IO.println "EXPLANATION: Statute (prio 30) defeated Amendment (prio 20)."
     IO.println "The void amendment was stripped of defeating efficacy, and the baseline"
-    IO.println "obligation (Rule 1) was revived to M3.T via the Principle of Revival.\n"
+    IO.println "obligation (Rule 1) was revived via the Principle of Revival.\n"
 
 -- ============================================================================
 -- MAIN ENTRY POINT

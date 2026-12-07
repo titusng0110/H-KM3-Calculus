@@ -45,15 +45,18 @@ inductive OptionAgent where
   | Some : Agent → OptionAgent
   deriving DecidableEq, Repr
 
-/-- McCarthy's 3-valued definedness truth lattice:
-    * `T` = Verified / Compliant / Active
-    * `F` = Breached / Falsified / Extinguished / Revoked
-    * `U` = Dormant / Undefined / Inapplicable Condition Precedent / Excused -/
-inductive M3 where
+namespace Internal
+
+/-- Three-valued normative inference: affirmation, denial, or abstention. -/
+private inductive M3 where
   | T : M3
   | F : M3
   | U : M3
   deriving DecidableEq, Repr
+
+end Internal
+
+open Internal
 
 /-- The fundamental Hohfeldian relational sort: First-Order Duty vs Second-Order Power. -/
 inductive Modality where
@@ -78,9 +81,9 @@ inductive Action where
 
 /-- Inductive legal element sort querying boundary signals, powers, or duties. -/
 inductive Element where
-  | RequireAction : (action : Action) → (signal : M3) → (expected : M3) → Element
-  | RequireDuty  : (action : Action) → (obligor : Agent) → (obligee : Agent) → (expected : M3) → Element
-  | RequirePower : (action : Action) → (obligor : Agent) → (obligee : Agent) → (expected : M3) → Element
+  | RequireAction : (action : Action) → (expected : Bool) → Element
+  | RequireDuty  : (action : Action) → (obligor : Agent) → (obligee : Agent) → (expected : Bool) → Element
+  | RequirePower : (action : Action) → (obligor : Agent) → (obligee : Agent) → (expected : Bool) → Element
   deriving DecidableEq, Repr
 
 
@@ -97,7 +100,7 @@ structure Rule where
   action      : Action
   obligor     : Agent
   obligee     : Agent
-  consequence : M3
+  consequence : Bool
   deriving DecidableEq, Repr
 
 /-- An autonomous, immutable formal normative order. -/
@@ -105,7 +108,8 @@ structure Jurisdiction where
   id       : String
   priority : Priority
   rules    : List Rule
-  deriving DecidableEq, Repr
+  /-- The complete Boolean observation function for this exact snapshot. -/
+  observe  : Action → Bool
 
 
 -- ============================================================================
@@ -137,6 +141,8 @@ instance : LT Priority where
 instance : DecidableRel (α := Priority) (· < ·) :=
   fun a b => inferInstanceAs (Decidable (Priority.lt a b = true))
 
+namespace Internal
+
 /-- Internal lexicographic priority record `⟨jurisdiction, rule⟩`. -/
 structure StratPriority where
   jurPri  : Priority
@@ -161,6 +167,8 @@ instance : DecidableRel (α := StratPriority) (· < ·) :=
 def EffectivePriorityOf (r : Rule) (jur : Jurisdiction) : StratPriority :=
   ⟨jur.priority, r.priority⟩
 
+end Internal
+
 /-- PUBLIC API: Strict preemption order (Lex Superior over Lex Specialis).
     Takes 4 parameters to evaluate preemption between rules across or within jurisdictions. -/
 def HasPrecedenceOver (r₁ r₂ : Rule) (j₁ : Jurisdiction) (j₂ : Jurisdiction := j₁) : Bool :=
@@ -177,6 +185,8 @@ def negate : Action → Action
 
 
 /-! ### 3.4 INTERNAL PLUMBING: STRUCTURAL ORDERING & NORMALIZATION -/
+
+namespace Internal
 
 def stringCmp (s1 s2 : String) : Ordering :=
   if s1 < s2 then Ordering.lt
@@ -294,6 +304,8 @@ def ACNF : Action → Action
     let lb := listElective (ACNF b)
     mkRightElective (dedupSortedActions (sortActions (la ++ lb)))
 
+end Internal
+
 
 /-! ### 3.5 PUBLIC API: ACTION EQUIVALENCE -/
 
@@ -303,7 +315,9 @@ def SemanticActionEq (α β : Action) : Bool :=
 infix:50 " ≡_Σ " => SemanticActionEq
 
 
-/-! ### 3.6 PUBLIC API: THREE-VALUED LOGIC & KLEENE CONNECTIVES -/
+/-! ### 3.6 INTERNAL: THREE-VALUED LOGIC & KLEENE CONNECTIVES -/
+
+namespace Internal
 
 def cond_M3 : M3 → M3 → M3 → M3
   | M3.T, t, _ => t
@@ -339,6 +353,8 @@ def or_K_all (l : List M3) : M3 :=
   else if l.all (· == M3.F) then M3.F
   else M3.U
 
+end Internal
+
 
 /-! ### 3.7 PUBLIC API: RULE CONFLICT DETECTION -/
 
@@ -346,7 +362,8 @@ def Conflicts (r₁ r₂ : Rule) : Bool :=
   (r₁.modality == r₂.modality) &&
   (r₁.obligor == r₂.obligor) &&
   (r₁.obligee == r₂.obligee) &&
-  ((r₁.action ≡_Σ negate r₂.action) ||
+  (((r₁.modality == Modality.Duty) && r₁.consequence && r₂.consequence &&
+      (r₁.action ≡_Σ negate r₂.action)) ||
    ((r₁.action ≡_Σ r₂.action) && r₁.consequence != r₂.consequence))
 
 
@@ -356,22 +373,32 @@ inductive TransitiveClosure {α : Type} (R : α → α → Prop) : α → α →
   | base  {x y : α}   : R x y → TransitiveClosure R x y
   | trans {x y z : α} : TransitiveClosure R x y → R y z → TransitiveClosure R x z
 
+namespace Internal
+
+/-- A joint query recursively consults its constituent actions. -/
+def queryDependsOnAction (candidate : Action) : Action → Bool
+  | .joint left right =>
+    queryDependsOnAction candidate left || queryDependsOnAction candidate right
+  | act => candidate ≡_Σ act
+
+end Internal
+
 inductive RuleDependsOn (jur : Jurisdiction) : Rule → Rule → Prop where
-  | depDuty (r₁ r₂ : Rule) (act : Action) (obl oblg : Agent) (exp : M3) :
+  | depDuty (r₁ r₂ : Rule) (act : Action) (obl oblg : Agent) (exp : Bool) :
       r₁ ∈ jur.rules → r₂ ∈ jur.rules →
       Element.RequireDuty act obl oblg exp ∈ r₁.elements →
       r₂.modality = Modality.Duty →
-      (r₂.action ≡_Σ act) = true →
+      queryDependsOnAction r₂.action act = true →
       RuleDependsOn jur r₁ r₂
-  | depPower (r₁ r₂ : Rule) (act : Action) (obl oblg : Agent) (exp : M3) :
+  | depPower (r₁ r₂ : Rule) (act : Action) (obl oblg : Agent) (exp : Bool) :
       r₁ ∈ jur.rules → r₂ ∈ jur.rules →
       Element.RequirePower act obl oblg exp ∈ r₁.elements →
       r₂.modality = Modality.Power →
-      (r₂.action ≡_Σ act) = true →
+      queryDependsOnAction r₂.action act = true →
       RuleDependsOn jur r₁ r₂
   | depDefeat (r₁ r₂ : Rule) :
       r₁ ∈ jur.rules → r₂ ∈ jur.rules →
-      Conflicts r₁ r₂ = true →
+      Conflicts r₂ r₁ = true →
       HasPrecedenceOver r₂ r₁ jur jur = true →
       RuleDependsOn jur r₁ r₂
 
@@ -408,20 +435,22 @@ inductive ValidationError where
   | cyclicDependency       : (cycleTrace : List String) → ValidationError
   deriving DecidableEq, Repr
 
+namespace Internal
+
 /-- Computable decision procedure for the extended dependency relation `RuleDependsOn`. -/
 def ruleDependsOnBool (jur : Jurisdiction) (r₁ r₂ : Rule) : Bool :=
   let depDuty := r₁.elements.any (fun
     | Element.RequireDuty act _ _ _ =>
-      r₂.modality == Modality.Duty && (r₂.action ≡_Σ act)
+      r₂.modality == Modality.Duty && queryDependsOnAction r₂.action act
     | _ => false
   )
   let depPower := r₁.elements.any (fun
     | Element.RequirePower act _ _ _ =>
-      r₂.modality == Modality.Power && (r₂.action ≡_Σ act)
+      r₂.modality == Modality.Power && queryDependsOnAction r₂.action act
     | _ => false
   )
   let depDefeat :=
-    Conflicts r₁ r₂ && HasPrecedenceOver r₂ r₁ jur jur
+    Conflicts r₂ r₁ && HasPrecedenceOver r₂ r₁ jur jur
   depDuty || depPower || depDefeat
 
 def checkIntraInjectivity (rules : List Rule) : Except ValidationError Unit :=
@@ -444,20 +473,22 @@ def checkConflictInjectivity (jur : Jurisdiction) : Except ValidationError Unit 
 
 def checkAcyclicDependencies (jur : Jurisdiction) : Except ValidationError Unit :=
   let maxDepth := jur.rules.length + 2
-  let rec dfs (curr : Rule) (path : List String) (fuel : Nat) : Option (List String) :=
+  let rec dfs (curr : Rule) (path : List Rule) (fuel : Nat) : Option (List String) :=
     match fuel with
     | 0 => none
     | fuel + 1 =>
       let targets := jur.rules.filter (fun r => ruleDependsOnBool jur curr r)
       targets.findSome? (fun next =>
-        if path.any (· == next.id) then
-          some ((next.id :: curr.id :: path).reverse)
+        if path.any (· == next) then
+          some (((next :: curr :: path).reverse).map (·.id))
         else
-          dfs next (curr.id :: path) fuel
+          dfs next (curr :: path) fuel
       )
   match jur.rules.findSome? (fun r => dfs r [] maxDepth) with
   | some cycle => Except.error (ValidationError.cyclicDependency cycle)
   | none => Except.ok ()
+
+end Internal
 
 /-- Primary static validation function for external compilers and tooling. -/
 def validateJurisdiction (jur : Jurisdiction) : Except ValidationError Unit := do
@@ -472,21 +503,13 @@ def JurisdictionIsWellFormed (jur : Jurisdiction) : Bool :=
 
 /-! ### 3.11 INTERNAL PLUMBING: ACYCLIC DYNAMIC DETACHMENT ENGINE -/
 
+namespace Internal
+
 def Action.size : Action → Nat
   | Action.atomPos _ _ => 1
   | Action.atomNeg _ _ => 1
   | Action.joint a b => 1 + Action.size a + Action.size b
   | Action.elective a b => 1 + Action.size a + Action.size b
-
-def NormativeDerivationBound (jur : Jurisdiction) (α : Action) : Nat :=
-  (jur.rules.length + 1) * 4 + Action.size α
-
-theorem derivation_bound_pos (jur : Jurisdiction) (α : Action) :
-    NormativeDerivationBound jur α > 0 := by
-  unfold NormativeDerivationBound
-  have : Action.size α > 0 := by
-    induction α <;> (dsimp [Action.size]; omega)
-  omega
 
 def maxRule (jur : Jurisdiction) (r1 r2 : Rule) : Rule :=
   if HasPrecedenceOver r1 r2 jur jur then r1 else r2
@@ -497,164 +520,6 @@ def argmaxRule (jur : Jurisdiction) : List Rule → Option Rule
     match argmaxRule jur rs with
     | none => some r
     | some best => some (maxRule jur r best)
-
-mutual
-  def evalCheckElem (jur : Jurisdiction) (depth : Nat) (callStack : List String) (e : Element) : M3 :=
-    match depth with
-    | 0 => M3.U
-    | depth + 1 =>
-      match e with
-      | Element.RequireAction _act signal expected =>
-        if signal == expected then M3.T
-        else if signal == M3.U then M3.U
-        else M3.F
-      | Element.RequireDuty act obl oblg expected =>
-        let actual := evalDuty jur depth callStack act obl oblg
-        if actual == expected then M3.T
-        else if actual == M3.U then M3.U
-        else M3.F
-      | Element.RequirePower act obl oblg expected =>
-        let actual := evalPower jur depth callStack act obl oblg
-        if actual == expected then M3.T
-        else if actual == M3.U then M3.U
-        else M3.F
-
-  def evalElemSat (jur : Jurisdiction) (depth : Nat) (callStack : List String) (r : Rule) : M3 :=
-    match depth with
-    | 0 => M3.U
-    | depth + 1 =>
-      let checks := r.elements.map (fun e => evalCheckElem jur depth callStack e)
-      and_K_all checks
-
-  def evalDefeated (jur : Jurisdiction) (depth : Nat) (callStack : List String) (r : Rule) : M3 :=
-    match depth with
-    | 0 => M3.U
-    | depth + 1 =>
-      if callStack.any (· == r.id) then
-        M3.U
-      else
-        let callStack' := r.id :: callStack
-        let higherConflicting := jur.rules.filter (fun r' =>
-          HasPrecedenceOver r' r jur jur && Conflicts r' r
-        )
-        -- REINSTATEMENT FIX: A defeater only has defeating efficacy if it is undefeated!
-        let satList := higherConflicting.map (fun r' =>
-          and_K (evalElemSat jur depth callStack' r')
-                (not_M3 (evalDefeated jur depth callStack' r'))
-        )
-        or_K_all satList
-
-  def evalDuty (jur : Jurisdiction) (depth : Nat) (callStack : List String) (α : Action) (A B : Agent) : M3 :=
-    match depth with
-    | 0 => M3.U
-    | depth + 1 =>
-      match α with
-      | Action.joint X Y =>
-        and_K (evalDuty jur depth callStack X A B) (evalDuty jur depth callStack Y A B)
-      | _ =>
-        let R := jur.rules.filter (fun r =>
-          r.modality == Modality.Duty &&
-          r.obligor == A &&
-          r.obligee == B &&
-          (r.action ≡_Σ α)
-        )
-        let R_active := R.filter (fun r =>
-          evalElemSat jur depth callStack r == M3.T &&
-          evalDefeated jur depth callStack r == M3.F
-        )
-        match argmaxRule jur R_active with
-        | some r_top => r_top.consequence
-        | none => M3.U
-
-  def evalPower (jur : Jurisdiction) (depth : Nat) (callStack : List String) (α : Action) (A B : Agent) : M3 :=
-    match depth with
-    | 0 => M3.U
-    | depth + 1 =>
-      match α with
-      | Action.joint X Y =>
-        and_K (evalPower jur depth callStack X A B) (evalPower jur depth callStack Y A B)
-      | _ =>
-        let R := jur.rules.filter (fun r =>
-          r.modality == Modality.Power &&
-          r.obligor == A &&
-          r.obligee == B &&
-          (r.action ≡_Σ α)
-        )
-        let R_active := R.filter (fun r =>
-          evalElemSat jur depth callStack r == M3.T &&
-          evalDefeated jur depth callStack r == M3.F
-        )
-        match argmaxRule jur R_active with
-        | some r_top => r_top.consequence
-        | none => M3.U
-end
-
-theorem cycle_checker_truncation (jur : Jurisdiction) (depth : Nat) (callStack : List String) (r : Rule)
-    (hCycle : callStack.any (· == r.id) = true) :
-    evalDefeated jur (depth + 1) callStack r = M3.U := by
-  unfold evalDefeated
-  rw [hCycle]
-  rfl
-
-theorem derivation_quiescence (callStack : List String) :
-    (∀ e, evalCheckElem jur 0 callStack e = M3.U) ∧
-    (∀ r, evalElemSat jur 0 callStack r = M3.U) ∧
-    (∀ r, evalDefeated jur 0 callStack r = M3.U) ∧
-    (∀ α A B, evalDuty jur 0 callStack α A B = M3.U) ∧
-    (∀ α A B, evalPower jur 0 callStack α A B = M3.U) := by
-  refine ⟨fun _ => rfl, fun _ => rfl, fun _ => rfl, fun _ _ _ => rfl, fun _ _ _ => rfl⟩
-
-
-/-! ### 3.12 PUBLIC API: ELEMENT EVALUATION & DETACHMENT -/
-
-def CheckElement (e : Element) (jur : Jurisdiction) : M3 :=
-  evalCheckElem jur (NormativeDerivationBound jur (Action.atomPos "" OptionAgent.None)) [] e
-
-def ElementsSatisfied (r : Rule) (jur : Jurisdiction) : M3 :=
-  evalElemSat jur (NormativeDerivationBound jur r.action) [] r
-
-def IsDefeated (r : Rule) (jur : Jurisdiction) : M3 :=
-  evalDefeated jur (NormativeDerivationBound jur r.action) [] r
-
-def EffectiveCondition (r : Rule) (jur : Jurisdiction) : M3 :=
-  and_K (ElementsSatisfied r jur) (not_M3 (IsDefeated r jur))
-
-def Duty (α : Action) (obligor : Agent) (obligee : Agent) (jur : Jurisdiction) : M3 :=
-  match α with
-  | Action.joint X Y => and_K (Duty X obligor obligee jur) (Duty Y obligor obligee jur)
-  | _ => evalDuty jur (NormativeDerivationBound jur α) [] α obligor obligee
-
-def Power (α : Action) (obligor : Agent) (obligee : Agent) (jur : Jurisdiction) : M3 :=
-  match α with
-  | Action.joint X Y => and_K (Power X obligor obligee jur) (Power Y obligor obligee jur)
-  | _ => evalPower jur (NormativeDerivationBound jur α) [] α obligor obligee
-
-
-/-! ### 3.13 PUBLIC API: THE COMPLETE HOHFELDIAN RELATIONS SUITE -/
-
-def Claim (α : Action) (obligee : Agent) (obligor : Agent) (jur : Jurisdiction) : M3 :=
-  Duty α obligor obligee jur
-
-def Privilege (α : Action) (obligor : Agent) (obligee : Agent) (jur : Jurisdiction) : M3 :=
-  not_M3 (Duty (negate α) obligor obligee jur)
-
-def NoRight (α : Action) (obligee : Agent) (obligor : Agent) (jur : Jurisdiction) : M3 :=
-  Privilege α obligor obligee jur
-
-def Liability (α : Action) (obligee : Agent) (obligor : Agent) (jur : Jurisdiction) : M3 :=
-  Power α obligor obligee jur
-
-def Immunity (α : Action) (obligee : Agent) (obligor : Agent) (jur : Jurisdiction) : M3 :=
-  not_M3 (Power α obligor obligee jur)
-
-def Disability (α : Action) (obligor : Agent) (obligee : Agent) (jur : Jurisdiction) : M3 :=
-  Immunity α obligee obligor jur
-
-def ConsistentJurisdiction (jur : Jurisdiction) : Prop :=
-  Jurisdiction_WF jur ∧
-  (∀ α A B, ¬ (Duty α A B jur = M3.T ∧ Duty (negate α) A B jur = M3.T)) ∧
-  (∀ α A B, ¬ (Power α A B jur = M3.T ∧ Power α A B jur = M3.F))
-
 
 -- ============================================================================
 -- SECTION 4: CANONICAL NORMAL FORM THEOREMS (FOUNDATIONAL DUALITY)
@@ -998,112 +863,6 @@ theorem precedence_asymmetry (r₁ r₂ : Rule) (j₁ j₂ : Jurisdiction) :
   exact strat_priority_asymmetry (EffectivePriorityOf r₁ j₁) (EffectivePriorityOf r₂ j₂)
 
 
-/-! ### 5.1 THEOREM GROUP 1: CONJUNCTION PRODUCT HOMOMORPHISMS -/
-
-/-- Theorem 1A: Duty distributes homomorphically over concurrent conduct under Strong Kleene conjunction. -/
-theorem theorem_duty_conjunction_product (X Y : Action) (A B : Agent) (jur : Jurisdiction) :
-    Duty (Action.joint X Y) A B jur = and_K (Duty X A B jur) (Duty Y A B jur) :=
-  rfl
-
-/-- Theorem 1B: Power distributes homomorphically over concurrent conduct under Strong Kleene conjunction. -/
-theorem theorem_power_conjunction_product (X Y : Action) (A B : Agent) (jur : Jurisdiction) :
-    Power (Action.joint X Y) A B jur = and_K (Power X A B jur) (Power Y A B jur) :=
-  rfl
-
-
-/-! ### 5.2 THEOREM GROUP 2: COMPLETE HOHFELDIAN STRUCTURAL IDENTITIES -/
-
-/-- Theorem 2A: First-Order Correlative Identity (Claim-Duty). -/
-theorem hohfeld_claim_duty_correlative (α : Action) (B A : Agent) (jur : Jurisdiction) :
-    Claim α B A jur = Duty α A B jur :=
-  rfl
-
-/-- Theorem 2B (Part 1): Privilege is the jural opposite of duty to perform the dual action. -/
-theorem hohfeld_privilege_duty_opposite (α : Action) (A B : Agent) (jur : Jurisdiction) :
-    Privilege α A B jur = not_M3 (Duty (negate α) A B jur) :=
-  rfl
-
-/-- Theorem 2B (Part 2): No-Right is the correlative of Privilege. -/
-theorem hohfeld_noright_privilege_correlative (α : Action) (B A : Agent) (jur : Jurisdiction) :
-    NoRight α B A jur = Privilege α A B jur :=
-  rfl
-
-/-- Theorem 2B (Part 3): No-Right is the jural opposite of Claim over dual conduct. -/
-theorem hohfeld_noright_claim_opposite (α : Action) (B A : Agent) (jur : Jurisdiction) :
-    NoRight α B A jur = not_M3 (Claim (negate α) B A jur) :=
-  rfl
-
-/-- Theorem 2C: Second-Order Correlative Identity (Liability-Power). -/
-theorem hohfeld_liability_power_correlative (α : Action) (B A : Agent) (jur : Jurisdiction) :
-    Liability α B A jur = Power α A B jur :=
-  rfl
-
-/-- Theorem 2D (Part 1): Immunity is the jural opposite of counterparty power. -/
-theorem hohfeld_immunity_power_opposite (α : Action) (B A : Agent) (jur : Jurisdiction) :
-    Immunity α B A jur = not_M3 (Power α A B jur) :=
-  rfl
-
-/-- Theorem 2D (Part 2): Disability is the correlative of Immunity. -/
-theorem hohfeld_disability_immunity_correlative (α : Action) (A B : Agent) (jur : Jurisdiction) :
-    Disability α A B jur = Immunity α B A jur :=
-  rfl
-
-/-- Theorem 2D (Part 3): Disability is the jural opposite of Liability. -/
-theorem hohfeld_disability_liability_opposite (α : Action) (A B : Agent) (jur : Jurisdiction) :
-    Disability α A B jur = not_M3 (Liability α B A jur) :=
-  rfl
-
-theorem duty_from_privilege (α : Action) (A B : Agent) (jur : Jurisdiction) :
-    Duty α A B jur = not_M3 (Privilege (negate α) A B jur) := by
-  unfold Privilege
-  rw [dual_involution]
-  rw [not_M3_involutive]
-
-theorem power_from_immunity (α : Action) (A B : Agent) (jur : Jurisdiction) :
-    Power α A B jur = not_M3 (Immunity α B A jur) := by
-  unfold Immunity
-  rw [not_M3_involutive]
-
-
-/-! ### 5.3 THEOREM GROUP 3: AXIOM D DEONTIC & COMPETENCE SOUNDNESS -/
-
-/-- Theorem 3A: First-Order Axiom D Duty Soundness. -/
-theorem theorem_axiom_d_duty (jur : Jurisdiction) (h : ConsistentJurisdiction jur) (α : Action) (A B : Agent) :
-    and_K (if Duty α A B jur == M3.T then M3.T else M3.F)
-          (if Duty (negate α) A B jur == M3.T then M3.T else M3.F) = M3.F := by
-  have hcons := h.2.1 α A B
-  generalize hd1 : Duty α A B jur = d1
-  generalize hd2 : Duty (negate α) A B jur = d2
-  cases d1 <;> cases d2 <;> try rfl
-  exfalso
-  exact hcons ⟨hd1, hd2⟩
-
-/-- Theorem 3B: Second-Order Axiom D Power Soundness. -/
-theorem theorem_axiom_d_power (jur : Jurisdiction) (h : ConsistentJurisdiction jur) (α : Action) (A B : Agent) :
-    and_K (if Power α A B jur == M3.T then M3.T else M3.F)
-          (if Power α A B jur == M3.F then M3.T else M3.F) = M3.F := by
-  have _ := h
-  cases Power α A B jur <;> rfl
-
-/-- Theorem 3C (Part 1): Incompatibility of Claim and Counterparty Privilege over Dual Conduct. -/
-theorem claim_privilege_incompatibility (α : Action) (A B : Agent) (jur : Jurisdiction) :
-    ¬ (Claim α B A jur = M3.T ∧ Privilege (negate α) A B jur = M3.T) := by
-  intro ⟨hClaim, hPriv⟩
-  unfold Claim at hClaim
-  unfold Privilege at hPriv
-  rw [dual_involution] at hPriv
-  rw [hClaim] at hPriv
-  contradiction
-
-/-- Theorem 3C (Part 2): Incompatibility of Legal Power and Counterparty Disability. -/
-theorem power_disability_incompatibility (α : Action) (A B : Agent) (jur : Jurisdiction) :
-    ¬ (Power α A B jur = M3.T ∧ Disability α A B jur = M3.T) := by
-  unfold Disability Immunity
-  intro ⟨hPow, hDis⟩
-  rw [hPow] at hDis
-  contradiction
-
-
 /-! ### 5.4 THEOREM GROUP 4: CONFLICT SCOPING, ISOLATION & NON-SELF-DEFEAT -/
 
 /-- Theorem 4B: Modality Isolation. Primary duties and secondary powers never conflict. -/
@@ -1132,138 +891,6 @@ theorem non_self_defeat (r : Rule) : Conflicts r r = false := by
   unfold Conflicts
   have hdual : (r.action ≡_Σ negate r.action) = false := action_not_self_dual_bool r.action
   simp [hdual]
-
-
-/-! ### 5.5 THEOREM GROUP 5: DEONTIC PARADOX DISSOLUTION (THE SHIELDS) -/
-
-/-- Theorem 5A: The Ross Shield for Duty. -/
-theorem theorem_ross_shield_duty :
-    ∃ (X Y : Action) (A B : Agent) (jur : Jurisdiction),
-      Duty (Action.elective X Y) A B jur ≠ or_K (Duty X A B jur) (Duty Y A B jur) := by
-  let X := Action.atomPos "p" OptionAgent.None
-  let Y := Action.atomPos "q" OptionAgent.None
-  let A := Agent.Alice
-  let B := Agent.Bob
-  let r : Rule := {
-    id := "r", priority := Priority.fin 0, elements := [],
-    modality := Modality.Duty, action := X, obligor := A, obligee := B, consequence := M3.T
-  }
-  let jur : Jurisdiction := { id := "J", priority := Priority.fin 0, rules := [r] }
-  refine ⟨X, Y, A, B, jur, ?_⟩
-  intro h
-  have h1 : Duty (Action.elective X Y) A B jur = M3.U := rfl
-  have h2 : or_K (Duty X A B jur) (Duty Y A B jur) = M3.T := rfl
-  rw [h1, h2] at h
-  contradiction
-
-/-- Theorem 5B: The Competence Shield for Power. -/
-theorem theorem_ross_shield_power :
-    ∃ (X Y : Action) (A B : Agent) (jur : Jurisdiction),
-      Power (Action.elective X Y) A B jur ≠ or_K (Power X A B jur) (Power Y A B jur) := by
-  let X := Action.atomPos "p" OptionAgent.None
-  let Y := Action.atomPos "q" OptionAgent.None
-  let A := Agent.Alice
-  let B := Agent.Bob
-  let r : Rule := {
-    id := "r", priority := Priority.fin 0, elements := [],
-    modality := Modality.Power, action := X, obligor := A, obligee := B, consequence := M3.T
-  }
-  let jur : Jurisdiction := { id := "J", priority := Priority.fin 0, rules := [r] }
-  refine ⟨X, Y, A, B, jur, ?_⟩
-  intro h
-  have h1 : Power (Action.elective X Y) A B jur = M3.U := rfl
-  have h2 : or_K (Power X A B jur) (Power Y A B jur) = M3.T := rfl
-  rw [h1, h2] at h
-  contradiction
-
-
-/-! ### 5.6 THEOREM GROUP 6: COMPOSITIONAL JURAL DISTRIBUTIONS -/
-
-/-- Theorem 6A: Claim Distribution over Concurrent Conduct. -/
-theorem claim_joint_distribution (X Y : Action) (B A : Agent) (jur : Jurisdiction) :
-    Claim (Action.joint X Y) B A jur = and_K (Claim X B A jur) (Claim Y B A jur) := by
-  exact theorem_duty_conjunction_product X Y A B jur
-
-/-- Theorem 6B: Privilege Distribution over Elective Conduct. -/
-theorem privilege_elective_distribution (X Y : Action) (A B : Agent) (jur : Jurisdiction) :
-    Privilege (Action.elective X Y) A B jur =
-      not_M3 (and_K (Duty (negate X) A B jur) (Duty (negate Y) A B jur)) := by
-  unfold Privilege
-  have hdual : negate (Action.elective X Y) = Action.joint (negate X) (negate Y) := rfl
-  rw [hdual]
-  rw [theorem_duty_conjunction_product (negate X) (negate Y) A B jur]
-
-/-- Theorem 6C: Privilege Non-Distributivity over Concurrent Conduct. -/
-theorem privilege_joint_non_distributivity :
-    ∃ (X Y : Action) (A B : Agent) (jur : Jurisdiction),
-      Privilege (Action.joint X Y) A B jur ≠ and_K (Privilege X A B jur) (Privilege Y A B jur) := by
-  let X := Action.atomPos "p" OptionAgent.None
-  let Y := Action.atomPos "q" OptionAgent.None
-  let A := Agent.Alice
-  let B := Agent.Bob
-  let r : Rule := {
-    id := "r", priority := Priority.fin 0, elements := [],
-    modality := Modality.Duty, action := negate X, obligor := A, obligee := B, consequence := M3.T
-  }
-  let jur : Jurisdiction := { id := "J", priority := Priority.fin 0, rules := [r] }
-  refine ⟨X, Y, A, B, jur, ?_⟩
-  intro h
-  have h1 : Privilege (Action.joint X Y) A B jur = M3.U := rfl
-  have h2 : and_K (Privilege X A B jur) (Privilege Y A B jur) = M3.F := rfl
-  rw [h1, h2] at h
-  contradiction
-
-/-- Theorem 6D: No-Right Distribution over Concurrent Conduct. -/
-theorem noright_joint_distribution (X Y : Action) (B A : Agent) (jur : Jurisdiction) :
-    NoRight (Action.joint X Y) B A jur = not_M3 (Duty (Action.elective (negate X) (negate Y)) A B jur) := by
-  unfold NoRight Privilege
-  rfl
-
-/-- Theorem 6E: The Competence Shield (Immunity Non-Distributivity over Elective Transitions). -/
-theorem immunity_elective_non_distributivity :
-    ∃ (X Y : Action) (B A : Agent) (jur : Jurisdiction),
-      Immunity (Action.elective X Y) B A jur ≠ not_M3 (and_K (Power X A B jur) (Power Y A B jur)) := by
-  let X := Action.atomPos "p" OptionAgent.None
-  let Y := Action.atomPos "q" OptionAgent.None
-  let A := Agent.Alice
-  let B := Agent.Bob
-  let r1 : Rule := {
-    id := "r1", priority := Priority.fin 0, elements := [],
-    modality := Modality.Power, action := X, obligor := A, obligee := B, consequence := M3.T
-  }
-  let r2 : Rule := {
-    id := "r2", priority := Priority.fin 1, elements := [],
-    modality := Modality.Power, action := Y, obligor := A, obligee := B, consequence := M3.T
-  }
-  let jur : Jurisdiction := { id := "J", priority := Priority.fin 0, rules := [r1, r2] }
-  refine ⟨X, Y, B, A, jur, ?_⟩
-  intro h
-  have h1 : Immunity (Action.elective X Y) B A jur = M3.U := rfl
-  have h2 : not_M3 (and_K (Power X A B jur) (Power Y A B jur)) = M3.F := rfl
-  rw [h1, h2] at h
-  contradiction
-
-
-/-! ### 5.7 THEOREM GROUP 7: INSTITUTIONAL NULLITY & OPERATIONAL TERMINATION -/
-
-/-- Theorem 7A: Hartian Institutional Nullity Metatheorem. -/
-theorem hartian_institutional_nullity {σ : Type}
-    (Δ : Action → Agent → Agent → Jurisdiction → σ → σ)
-    (guard : ∀ α obl oblg jur st, Power α obl oblg jur ≠ M3.T → Δ α obl oblg jur st = st)
-    (α : Action) (A B : Agent) (jur : Jurisdiction) (st : σ)
-    (hUnauthorized : Power α A B jur ≠ M3.T) :
-    Δ α A B jur st = st :=
-  guard α A B jur st hUnauthorized
-
-/-- Theorem 7B (Part 1): Total Operational Termination of Duty. -/
-theorem duty_eval_terminates (α : Action) (A B : Agent) (jur : Jurisdiction) :
-    ∃ (result : M3), Duty α A B jur = result :=
-  ⟨Duty α A B jur, rfl⟩
-
-/-- Theorem 7B (Part 2): Total Operational Termination of Power. -/
-theorem power_eval_terminates (α : Action) (A B : Agent) (jur : Jurisdiction) :
-    ∃ (result : M3), Power α A B jur = result :=
-  ⟨Power α A B jur, rfl⟩
 
 
 /-! ### 5.8 THEOREM GROUP 8: STRUCTURAL WELL-FORMEDNESS COROLLARIES -/
@@ -1392,3 +1019,517 @@ theorem connective_truth_table_verification :
     and_K M3.U M3.F = M3.F ∧ or_K M3.U M3.F = M3.U ∧
     and_K M3.U M3.U = M3.U ∧ or_K M3.U M3.U = M3.U := by
   repeat (first | constructor | rfl)
+
+end Internal
+
+theorem action_not_self_dual (α : Action) : ¬ ((α ≡_Σ negate α) = true) :=
+  Internal.action_not_self_dual α
+
+theorem dual_involution (α : Action) : negate (negate α) = α :=
+  Internal.dual_involution α
+
+theorem action_dual_neq (α : Action) : α ≠ negate α :=
+  Internal.action_dual_neq α
+
+theorem action_not_self_dual_bool (α : Action) : (α ≡_Σ negate α) = false :=
+  Internal.action_not_self_dual_bool α
+
+theorem priority_asymmetry (p₁ p₂ : Priority) :
+    (Priority.gt p₁ p₂ = true ∧ Priority.gt p₂ p₁ = true) ↔ False :=
+  Internal.priority_asymmetry p₁ p₂
+
+theorem precedence_asymmetry (r₁ r₂ : Rule) (j₁ j₂ : Jurisdiction) :
+    (HasPrecedenceOver r₁ r₂ j₁ j₂ = true ∧ HasPrecedenceOver r₂ r₁ j₂ j₁ = true) ↔ False :=
+  Internal.precedence_asymmetry r₁ r₂ j₁ j₂
+
+theorem isolation_modality (r₁ r₂ : Rule) (h : r₁.modality ≠ r₂.modality) :
+    Conflicts r₁ r₂ = false :=
+  Internal.isolation_modality r₁ r₂ h
+
+theorem isolation_action (r₁ r₂ : Rule)
+    (h₁ : (r₁.action ≡_Σ r₂.action) = false)
+    (h₂ : (r₁.action ≡_Σ negate r₂.action) = false) :
+    Conflicts r₁ r₂ = false :=
+  Internal.isolation_action r₁ r₂ h₁ h₂
+
+theorem non_self_defeat (r : Rule) : Conflicts r r = false :=
+  Internal.non_self_defeat r
+
+theorem preemption_decidability (jur : Jurisdiction) (hwf : Jurisdiction_WF jur) :
+    ∀ r₁ r₂, r₁ ∈ jur.rules → r₂ ∈ jur.rules →
+      (r₁ ≠ r₂ ∧ Conflicts r₁ r₂ = true) →
+      (HasPrecedenceOver r₁ r₂ jur jur = true ⊻ HasPrecedenceOver r₂ r₁ jur jur = true) :=
+  Internal.preemption_decidability jur hwf
+
+theorem no_direct_dependency_cycle (jur : Jurisdiction) (hwf : Jurisdiction_WF jur)
+    (r : Rule) (hr : r ∈ jur.rules) : ¬ RuleDependsOn jur r r :=
+  Internal.no_direct_dependency_cycle jur hwf r hr
+
+theorem no_mutual_dependency_cycle (jur : Jurisdiction) (hwf : Jurisdiction_WF jur)
+    (r₁ r₂ : Rule) (hr : r₁ ∈ jur.rules)
+    (h₁ : RuleDependsOn jur r₁ r₂) (h₂ : RuleDependsOn jur r₂ r₁) : False :=
+  Internal.no_mutual_dependency_cycle jur hwf r₁ r₂ hr h₁ h₂
+
+theorem defeat_prerequisite_loop_impossible (jur : Jurisdiction) (hwf : Jurisdiction_WF jur)
+    (r₁ r₂ : Rule) (hr : r₁ ∈ jur.rules)
+    (h₁ : RuleDependsOn jur r₁ r₂) (h₂ : RuleDependsOn jur r₂ r₁) : False :=
+  Internal.defeat_prerequisite_loop_impossible jur hwf r₁ r₂ hr h₁ h₂
+
+theorem priority_lt_irreflexive (p : Priority) : Priority.lt p p = false :=
+  Internal.priority_lt_irreflexive p
+
+theorem lex_superior_preemption (r₁ r₂ : Rule) (j₁ j₂ : Jurisdiction)
+    (h : Priority.gt j₁.priority j₂.priority = true) :
+    HasPrecedenceOver r₁ r₂ j₁ j₂ = true :=
+  Internal.lex_superior_preemption r₁ r₂ j₁ j₂ h
+
+theorem lex_specialis_preemption (r₁ r₂ : Rule) (jur : Jurisdiction)
+    (h : Priority.gt r₁.priority r₂.priority = true) :
+    HasPrecedenceOver r₁ r₂ jur jur = true :=
+  Internal.lex_specialis_preemption r₁ r₂ jur h
+
+theorem semanticActionEq_refl (α : Action) : (α ≡_Σ α) = true :=
+  Internal.semanticActionEq_refl α
+
+theorem semanticActionEq_symm {α β : Action} (h : (α ≡_Σ β) = true) :
+    (β ≡_Σ α) = true :=
+  Internal.semanticActionEq_symm h
+
+theorem semanticActionEq_trans {α β γ : Action}
+    (h₁ : (α ≡_Σ β) = true) (h₂ : (β ≡_Σ γ) = true) : (α ≡_Σ γ) = true :=
+  Internal.semanticActionEq_trans h₁ h₂
+
+theorem action_dual_joint (α β : Action) :
+    negate (Action.joint α β) = Action.elective (negate α) (negate β) :=
+  Internal.action_dual_joint α β
+
+theorem action_dual_elective (α β : Action) :
+    negate (Action.elective α β) = Action.joint (negate α) (negate β) :=
+  Internal.action_dual_elective α β
+
+/-! Successful snapshot queries return binary positions. Evaluation errors are
+    separate from legal positions and are never converted into false answers. -/
+
+inductive EvaluationError where
+  | invalidJurisdiction : ValidationError → EvaluationError
+  | cyclicEvaluation : EvaluationError
+  | evaluationLimit : EvaluationError
+  deriving DecidableEq, Repr
+
+namespace Internal
+
+private def elementActionSize : Element → Nat
+  | .RequireAction act _ => Action.size act
+  | .RequireDuty act _ _ _ => Action.size act
+  | .RequirePower act _ _ _ => Action.size act
+
+private def snapshotLimit (jur : Jurisdiction) (act : Action) : Nat :=
+  let totalSize := jur.rules.foldl
+    (fun n r => n + Action.size r.action +
+      r.elements.foldl (fun m e => m + elementActionSize e) 0) 0
+  (jur.rules.length + 1) * (totalSize + Action.size act + 10) * 8
+
+mutual
+  private def snapshotQuery (jur : Jurisdiction) (fuel : Nat) (stack : List Rule)
+      (modality : Modality) (act : Action) (obl oblg : Agent) :
+      Except EvaluationError M3 :=
+    match fuel with
+    | 0 => .error .evaluationLimit
+    | fuel + 1 => do
+      match act with
+      | .joint x y =>
+        let left ← snapshotQuery jur fuel stack modality x obl oblg
+        let right ← snapshotQuery jur fuel stack modality y obl oblg
+        pure (and_K left right)
+      | _ =>
+        let candidates := jur.rules.filter fun r =>
+          r.modality == modality && r.obligor == obl && r.obligee == oblg &&
+            (r.action ≡_Σ act)
+        let active ← candidates.filterM (snapshotRule jur fuel stack)
+        match argmaxRule jur active with
+        | none => pure .U
+        | some r => pure (if r.consequence then .T else .F)
+
+  private def snapshotRule (jur : Jurisdiction) (fuel : Nat) (stack : List Rule)
+      (r : Rule) : Except EvaluationError Bool :=
+    match fuel with
+    | 0 => .error .evaluationLimit
+    | fuel + 1 => do
+      if stack.contains r then
+        throw .cyclicEvaluation
+      let stack := r :: stack
+      let satisfied ← r.elements.allM (snapshotElement jur fuel stack)
+      if !satisfied then
+        pure false
+      else
+        let higher := jur.rules.filter fun r' =>
+          HasPrecedenceOver r' r jur jur && Conflicts r' r
+        let defeated ← higher.anyM (snapshotRule jur fuel stack)
+        pure (!defeated)
+
+  private def snapshotElement (jur : Jurisdiction) (fuel : Nat) (stack : List Rule)
+      (e : Element) : Except EvaluationError Bool :=
+    match fuel with
+    | 0 => .error .evaluationLimit
+    | fuel + 1 => do
+      match e with
+      | .RequireAction act expected => pure (jur.observe act == expected)
+      | .RequireDuty act obl oblg expected =>
+        let actual ← snapshotQuery jur fuel stack .Duty act obl oblg
+        pure ((actual == .T) == expected)
+      | .RequirePower act obl oblg expected =>
+        let actual ← snapshotQuery jur fuel stack .Power act obl oblg
+        pure ((actual == .T) == expected)
+end
+
+private def checkedQuery (jur : Jurisdiction) (modality : Modality)
+    (act : Action) (obl oblg : Agent) : Except EvaluationError M3 :=
+  match act with
+  | .joint left right => do
+    let l ← checkedQuery jur modality left obl oblg
+    let r ← checkedQuery jur modality right obl oblg
+    pure (and_K l r)
+  | _ => do
+    match validateJurisdiction jur with
+    | .error err => throw (.invalidJurisdiction err)
+    | .ok () => snapshotQuery jur (snapshotLimit jur act) [] modality act obl oblg
+
+private def checkedElement (jur : Jurisdiction) (e : Element) :
+    Except EvaluationError Bool := do
+  match validateJurisdiction jur with
+  | .error err => throw (.invalidJurisdiction err)
+  | .ok () =>
+    let act := match e with
+      | .RequireAction act _ => act
+      | .RequireDuty act _ _ _ => act
+      | .RequirePower act _ _ _ => act
+    snapshotElement jur (snapshotLimit jur act) [] e
+
+private def position (value : M3) : Bool := value == .T
+private def oppositePosition (value : M3) : Bool := not_M3 value == .T
+
+private theorem position_and (x y : Except EvaluationError M3) :
+    (do let a ← x; let b ← y; pure (and_K a b)).map position =
+      (do let a ← x.map position; let b ← y.map position; pure (a && b)) := by
+  cases x with
+  | error _ => rfl
+  | ok a =>
+    cases y with
+    | error _ => cases a <;> rfl
+    | ok b => cases a <;> cases b <;> rfl
+
+private theorem opposite_and (x y : Except EvaluationError M3) :
+    (do let a ← x; let b ← y; pure (and_K a b)).map oppositePosition =
+      (do let a ← x.map oppositePosition; let b ← y.map oppositePosition; pure (a || b)) := by
+  cases x with
+  | error _ => rfl
+  | ok a =>
+    cases y with
+    | error _ => cases a <;> rfl
+    | ok b => cases a <;> cases b <;> rfl
+
+private theorem negative_excludes_positive (x : Except EvaluationError M3)
+    (h : x.map oppositePosition = .ok true) : x.map position = .ok false := by
+  cases x with
+  | error _ => contradiction
+  | ok value => cases value <;> simp [Except.map, oppositePosition, position, not_M3] at *
+
+end Internal
+
+def CheckElement (e : Element) (jur : Jurisdiction) : Except EvaluationError Bool :=
+  Internal.checkedElement jur e
+
+def Duty (act : Action) (obl oblg : Agent) (jur : Jurisdiction) :
+    Except EvaluationError Bool :=
+  (Internal.checkedQuery jur .Duty act obl oblg).map Internal.position
+
+def Claim (act : Action) (oblg obl : Agent) (jur : Jurisdiction) :
+    Except EvaluationError Bool :=
+  Duty act obl oblg jur
+
+/-- Silence does not create a privilege: a denial of the duty to refrain is
+    required. -/
+def Privilege (act : Action) (obl oblg : Agent) (jur : Jurisdiction) :
+    Except EvaluationError Bool :=
+  (Internal.checkedQuery jur .Duty (negate act) obl oblg).map Internal.oppositePosition
+
+def NoRight (act : Action) (oblg obl : Agent) (jur : Jurisdiction) :
+    Except EvaluationError Bool :=
+  Privilege act obl oblg jur
+
+def Power (act : Action) (obl oblg : Agent) (jur : Jurisdiction) :
+    Except EvaluationError Bool :=
+  (Internal.checkedQuery jur .Power act obl oblg).map Internal.position
+
+def Liability (act : Action) (oblg obl : Agent) (jur : Jurisdiction) :
+    Except EvaluationError Bool :=
+  Power act obl oblg jur
+
+def Immunity (act : Action) (oblg obl : Agent) (jur : Jurisdiction) :
+    Except EvaluationError Bool :=
+  (Internal.checkedQuery jur .Power act obl oblg).map Internal.oppositePosition
+
+def Disability (act : Action) (obl oblg : Agent) (jur : Jurisdiction) :
+    Except EvaluationError Bool :=
+  Immunity act oblg obl jur
+
+theorem theorem_duty_conjunction_product (x y : Action) (a b : Agent)
+    (jur : Jurisdiction) :
+    _root_.Duty (.joint x y) a b jur =
+      (do let left ← _root_.Duty x a b jur
+          let right ← _root_.Duty y a b jur
+          pure (left && right)) := by
+  unfold _root_.Duty
+  exact Internal.position_and
+    (Internal.checkedQuery jur .Duty x a b) (Internal.checkedQuery jur .Duty y a b)
+
+theorem theorem_power_conjunction_product (x y : Action) (a b : Agent)
+    (jur : Jurisdiction) :
+    _root_.Power (.joint x y) a b jur =
+      (do let left ← _root_.Power x a b jur
+          let right ← _root_.Power y a b jur
+          pure (left && right)) := by
+  unfold _root_.Power
+  exact Internal.position_and
+    (Internal.checkedQuery jur .Power x a b) (Internal.checkedQuery jur .Power y a b)
+
+theorem hohfeld_claim_duty_correlative (act : Action) (oblg obl : Agent)
+    (jur : Jurisdiction) : _root_.Claim act oblg obl jur = _root_.Duty act obl oblg jur := rfl
+
+theorem hohfeld_noright_privilege_correlative (act : Action) (oblg obl : Agent)
+    (jur : Jurisdiction) : _root_.NoRight act oblg obl jur = _root_.Privilege act obl oblg jur := rfl
+
+theorem hohfeld_liability_power_correlative (act : Action) (oblg obl : Agent)
+    (jur : Jurisdiction) : _root_.Liability act oblg obl jur = _root_.Power act obl oblg jur := rfl
+
+theorem hohfeld_disability_immunity_correlative (act : Action) (obl oblg : Agent)
+    (jur : Jurisdiction) : _root_.Disability act obl oblg jur = _root_.Immunity act oblg obl jur := rfl
+
+theorem hohfeld_privilege_duty_opposite (act : Action) (obl oblg : Agent)
+    (jur : Jurisdiction) (h : _root_.Privilege act obl oblg jur = .ok true) :
+    _root_.Duty (negate act) obl oblg jur = .ok false :=
+  Internal.negative_excludes_positive _ h
+
+theorem hohfeld_noright_claim_opposite (act : Action) (oblg obl : Agent)
+    (jur : Jurisdiction) (h : _root_.NoRight act oblg obl jur = .ok true) :
+    _root_.Claim (negate act) oblg obl jur = .ok false :=
+  Internal.negative_excludes_positive _ h
+
+theorem hohfeld_immunity_power_opposite (act : Action) (oblg obl : Agent)
+    (jur : Jurisdiction) (h : _root_.Immunity act oblg obl jur = .ok true) :
+    _root_.Power act obl oblg jur = .ok false :=
+  Internal.negative_excludes_positive _ h
+
+theorem hohfeld_disability_liability_opposite (act : Action) (obl oblg : Agent)
+    (jur : Jurisdiction) (h : _root_.Disability act obl oblg jur = .ok true) :
+    _root_.Liability act oblg obl jur = .ok false :=
+  Internal.negative_excludes_positive _ h
+
+theorem privilege_to_refrain_excludes_duty (act : Action) (obl oblg : Agent) (jur : Jurisdiction)
+    (h : _root_.Privilege (negate act) obl oblg jur = .ok true) :
+    _root_.Duty act obl oblg jur = .ok false := by
+  have result := _root_.hohfeld_privilege_duty_opposite (negate act) obl oblg jur h
+  simpa [_root_.dual_involution] using result
+
+theorem immunity_excludes_power (act : Action) (obl oblg : Agent) (jur : Jurisdiction)
+    (h : _root_.Immunity act oblg obl jur = .ok true) :
+    _root_.Power act obl oblg jur = .ok false :=
+  _root_.hohfeld_immunity_power_opposite act oblg obl jur h
+
+theorem claim_joint_distribution (x y : Action) (oblg obl : Agent) (jur : Jurisdiction) :
+    _root_.Claim (.joint x y) oblg obl jur =
+      (do let left ← _root_.Claim x oblg obl jur
+          let right ← _root_.Claim y oblg obl jur
+          pure (left && right)) :=
+  _root_.theorem_duty_conjunction_product x y obl oblg jur
+
+theorem privilege_elective_distribution (x y : Action) (obl oblg : Agent)
+    (jur : Jurisdiction) :
+    _root_.Privilege (.elective x y) obl oblg jur =
+      (do let left ← _root_.Privilege x obl oblg jur
+          let right ← _root_.Privilege y obl oblg jur
+          pure (left || right)) := by
+  unfold _root_.Privilege
+  exact Internal.opposite_and
+    (Internal.checkedQuery jur .Duty (negate x) obl oblg)
+    (Internal.checkedQuery jur .Duty (negate y) obl oblg)
+
+theorem noright_joint_distribution (x y : Action) (oblg obl : Agent)
+    (jur : Jurisdiction) :
+    _root_.NoRight (.joint x y) oblg obl jur =
+      _root_.NoRight (negate (.elective (negate x) (negate y))) oblg obl jur := by
+  simp only [negate, _root_.dual_involution]
+
+/-- Absence of a duty is not, by itself, an affirmative privilege. -/
+theorem duty_absence_does_not_imply_privilege :
+    ∃ (act : Action) (obl oblg : Agent) (jur : Jurisdiction),
+      _root_.Duty (negate act) obl oblg jur = .ok false ∧
+      _root_.Privilege act obl oblg jur = .ok false := by
+  let act := Action.atomPos "p" OptionAgent.None
+  let jur : Jurisdiction := {
+    id := "empty", priority := .fin 0, rules := [], observe := fun _ => false }
+  exact ⟨act, .Alice, .Bob, jur, rfl, rfl⟩
+
+/-- Absence of a power is not, by itself, an affirmative immunity. -/
+theorem power_absence_does_not_imply_immunity :
+    ∃ (act : Action) (obl oblg : Agent) (jur : Jurisdiction),
+      _root_.Power act obl oblg jur = .ok false ∧
+      _root_.Immunity act oblg obl jur = .ok false := by
+  let act := Action.atomPos "p" OptionAgent.None
+  let jur : Jurisdiction := {
+    id := "empty", priority := .fin 0, rules := [], observe := fun _ => false }
+  exact ⟨act, .Alice, .Bob, jur, rfl, rfl⟩
+
+/-- A changed observation can activate a duty without changing the rules. -/
+theorem observation_switch_can_activate_duty :
+    ∃ (act trigger : Action) (obl oblg : Agent) (before after : Jurisdiction),
+      before.id = after.id ∧ before.priority = after.priority ∧
+      before.rules = after.rules ∧
+      before.observe trigger = false ∧ after.observe trigger = true ∧
+      _root_.Duty act obl oblg before = .ok false ∧
+      _root_.Duty act obl oblg after = .ok true := by
+  let act := Action.atomPos "act" OptionAgent.None
+  let trigger := Action.atomPos "trigger" OptionAgent.None
+  let rule : Rule := {
+    id := "conditional", priority := .fin 0,
+    elements := [.RequireAction trigger true], modality := .Duty,
+    action := act, obligor := .Alice, obligee := .Bob, consequence := true }
+  let before : Jurisdiction := {
+    id := "J", priority := .fin 0, rules := [rule], observe := fun _ => false }
+  let after : Jurisdiction := { before with observe := fun observed => observed == trigger }
+  exact ⟨act, trigger, .Alice, .Bob, before, after, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+
+/-- Binary normative consistency is a substantive property, not a consequence
+    of structural well-formedness alone. -/
+def ConsistentJurisdiction (jur : Jurisdiction) : Prop :=
+  Jurisdiction_WF jur ∧
+    ∀ act obl oblg, ¬ (_root_.Duty act obl oblg jur = .ok true ∧
+      _root_.Duty (negate act) obl oblg jur = .ok true)
+
+theorem theorem_axiom_d_duty (jur : Jurisdiction) (h : _root_.ConsistentJurisdiction jur)
+    (act : Action) (obl oblg : Agent) :
+    ¬ (_root_.Duty act obl oblg jur = .ok true ∧
+       _root_.Duty (negate act) obl oblg jur = .ok true) :=
+  h.2 act obl oblg
+
+theorem theorem_axiom_d_power (jur : Jurisdiction) (_h : _root_.ConsistentJurisdiction jur)
+    (act : Action) (obl oblg : Agent) :
+    ¬ (_root_.Power act obl oblg jur = .ok true ∧
+       _root_.Power act obl oblg jur = .ok false) := by
+  intro ⟨htrue, hfalse⟩
+  rw [htrue] at hfalse
+  cases hfalse
+
+/-- Conditional nullity: a state transformer with the stated guard is the
+    identity when power is absent. -/
+theorem hartian_institutional_nullity {σ : Type}
+    (Δ : Action → Agent → Agent → Jurisdiction → σ → σ)
+    (guard : ∀ act obl oblg jur st, _root_.Power act obl oblg jur = .ok false →
+      Δ act obl oblg jur st = st)
+    (act : Action) (obl oblg : Agent) (jur : Jurisdiction) (st : σ)
+    (h : _root_.Power act obl oblg jur = .ok false) :
+    Δ act obl oblg jur st = st :=
+  guard act obl oblg jur st h
+
+theorem claim_privilege_incompatibility (act : Action) (obl oblg : Agent)
+    (jur : Jurisdiction) :
+    ¬ (_root_.Claim act oblg obl jur = .ok true ∧
+       _root_.Privilege (negate act) obl oblg jur = .ok true) := by
+  intro ⟨hclaim, hprivilege⟩
+  unfold _root_.Claim _root_.Duty at hclaim
+  unfold _root_.Privilege at hprivilege
+  rw [Internal.dual_involution] at hprivilege
+  cases hquery : Internal.checkedQuery jur .Duty act obl oblg with
+  | error err => simp [hquery, Except.map] at hclaim
+  | ok value =>
+    cases value <;>
+      simp [hquery, Except.map, Internal.position, Internal.oppositePosition, Internal.not_M3] at *
+
+theorem power_disability_incompatibility (act : Action) (obl oblg : Agent)
+    (jur : Jurisdiction) :
+    ¬ (_root_.Power act obl oblg jur = .ok true ∧
+       _root_.Disability act obl oblg jur = .ok true) := by
+  intro ⟨hpower, hdisability⟩
+  unfold _root_.Power at hpower
+  unfold _root_.Disability _root_.Immunity at hdisability
+  cases hquery : Internal.checkedQuery jur .Power act obl oblg with
+  | error err => simp [hquery, Except.map] at hpower
+  | ok value =>
+    cases value <;>
+      simp [hquery, Except.map, Internal.position, Internal.oppositePosition, Internal.not_M3] at *
+
+/-- An affirmative duty does not entail a duty over an elective action. -/
+theorem theorem_ross_shield_duty :
+    ∃ (x y : Action) (a b : Agent) (jur : Jurisdiction),
+      _root_.Duty x a b jur = .ok true ∧
+      _root_.Duty (.elective x y) a b jur = .ok false := by
+  let x := Action.atomPos "p" OptionAgent.None
+  let y := Action.atomPos "q" OptionAgent.None
+  let r : Rule := {
+    id := "r", priority := .fin 0, elements := [], modality := .Duty,
+    action := x, obligor := .Alice, obligee := .Bob, consequence := true }
+  let jur : Jurisdiction := {
+    id := "J", priority := .fin 0, rules := [r], observe := fun _ => false }
+  exact ⟨x, y, .Alice, .Bob, jur, rfl, rfl⟩
+
+/-- A privilege for a joint action need not be a conjunction of the
+    privileges for its components. -/
+theorem privilege_joint_non_distributivity :
+    ∃ (x y : Action) (a b : Agent) (jur : Jurisdiction),
+      _root_.Privilege (.joint x y) a b jur = .ok true ∧
+      _root_.Privilege x a b jur = .ok false ∧
+      _root_.Privilege y a b jur = .ok false := by
+  let x := Action.atomPos "p" OptionAgent.None
+  let y := Action.atomPos "q" OptionAgent.None
+  let r : Rule := {
+    id := "r", priority := .fin 0, elements := [], modality := .Duty,
+    action := negate (.joint x y), obligor := .Alice, obligee := .Bob,
+    consequence := false }
+  let jur : Jurisdiction := {
+    id := "J", priority := .fin 0, rules := [r], observe := fun _ => false }
+  exact ⟨x, y, .Alice, .Bob, jur, rfl, rfl, rfl⟩
+
+/-- Immunity against an elective action is not determined by the separate
+    powers over its components. -/
+theorem immunity_elective_non_distributivity :
+    ∃ (x y : Action) (a b : Agent) (jur : Jurisdiction),
+      _root_.Immunity (.elective x y) b a jur = .ok true ∧
+      _root_.Power x a b jur = .ok true ∧
+      _root_.Power y a b jur = .ok true := by
+  let x := Action.atomPos "p" OptionAgent.None
+  let y := Action.atomPos "q" OptionAgent.None
+  let r₁ : Rule := {
+    id := "r1", priority := .fin 0, elements := [], modality := .Power,
+    action := x, obligor := .Alice, obligee := .Bob, consequence := true }
+  let r₂ : Rule := {
+    id := "r2", priority := .fin 1, elements := [], modality := .Power,
+    action := y, obligor := .Alice, obligee := .Bob, consequence := true }
+  let r₃ : Rule := {
+    id := "r3", priority := .fin 2, elements := [], modality := .Power,
+    action := .elective x y, obligor := .Alice, obligee := .Bob, consequence := false }
+  let jur : Jurisdiction := {
+    id := "J", priority := .fin 0, rules := [r₁, r₂, r₃], observe := fun _ => false }
+  exact ⟨x, y, .Alice, .Bob, jur, rfl, rfl, rfl⟩
+
+/-- Results include errors; this statement does not assert every query succeeds. -/
+theorem duty_eval_terminates (act : Action) (obl oblg : Agent) (jur : Jurisdiction) :
+    ∃ result : Except EvaluationError Bool, _root_.Duty act obl oblg jur = result :=
+  ⟨_root_.Duty act obl oblg jur, rfl⟩
+
+theorem power_eval_terminates (act : Action) (obl oblg : Agent) (jur : Jurisdiction) :
+    ∃ result : Except EvaluationError Bool, _root_.Power act obl oblg jur = result :=
+  ⟨_root_.Power act obl oblg jur, rfl⟩
+
+/-- A power over an action does not entail power over an elective action. -/
+theorem theorem_ross_shield_power :
+    ∃ (x y : Action) (a b : Agent) (jur : Jurisdiction),
+      _root_.Power x a b jur = .ok true ∧
+      _root_.Power (.elective x y) a b jur = .ok false := by
+  let x := Action.atomPos "p" OptionAgent.None
+  let y := Action.atomPos "q" OptionAgent.None
+  let r : Rule := {
+    id := "r", priority := .fin 0, elements := [], modality := .Power,
+    action := x, obligor := .Alice, obligee := .Bob, consequence := true }
+  let jur : Jurisdiction := {
+    id := "J", priority := .fin 0, rules := [r], observe := fun _ => false }
+  exact ⟨x, y, .Alice, .Bob, jur, rfl, rfl⟩
