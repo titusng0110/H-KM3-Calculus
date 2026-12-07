@@ -301,7 +301,7 @@ HasPrecedenceOver(r₂, r₁, jur, jur) = true
 * **Jurisprudential Rationale**: Excludes circular conditions and defeat-prerequisite loops from structurally well-formed legal orders.
 
 ### Invariant 4: Axiom D Normative Consistency (`ConsistentJurisdiction`)
-* **Formal Definition**: $\vdash jur \ \mathbf{wf}$ holds, and $\forall \alpha A B, \neg (\text{Duty}(\alpha, A, B, jur) = \mathbf{T} \land \text{Duty}(\text{negate}(\alpha), A, B, jur) = \mathbf{T})$ (no simultaneous active duty to perform and refrain).
+* **Formal Definition**: $\vdash jur \ \mathbf{wf}$ holds, and $\forall \alpha A B, \neg (\text{Duty}(\alpha, A, B, jur) = \operatorname{ok}(\text{true}) \land \text{Duty}(\text{negate}(\alpha), A, B, jur) = \operatorname{ok}(\text{true}))$ (no simultaneous active duty to perform and refrain).
 * **Jurisprudential Rationale**: Enforces classical Kantian consistency (*ought implies can*). This is a substantive consistency assumption in addition to structural well-formedness.
 
 ---
@@ -623,7 +623,7 @@ $$\neg(\text{Duty}(\alpha,A,B,jur)=\operatorname{ok}(\text{true})\land\text{Duty
 #### `theorem_axiom_d_power`
 $$\text{Theorem theorem\_axiom\_d\_power}: \forall jur \in \text{Jurisdiction}, \vdash jur \ \mathbf{consistent} \implies \forall \alpha \in \text{Action}, \forall A B \in \text{Agent},$$
 $$\neg(\text{Power}(\alpha,A,B,jur)=\operatorname{ok}(\text{true})\land\text{Power}(\alpha,A,B,jur)=\operatorname{ok}(\text{false}))$$
-* **Jurisprudential Rationale (Why)**: An institutional act cannot be simultaneously empowered ($\mathbf{T}$) and revoked/breached ($\mathbf{F}$).
+* **Jurisprudential Rationale (Why)**: A successful power query cannot simultaneously report an established power ($\operatorname{ok}(\text{true})$) and an unestablished power ($\operatorname{ok}(\text{false})$).
 * **Proof Mechanics (How)**: A single successful Boolean result cannot equal both `true` and `false`; the consistency assumption is not needed for this observation.
 
 #### `claim_privilege_incompatibility` & `power_disability_incompatibility`
@@ -831,10 +831,10 @@ Total dynamic detachment under memoization: $O(N^2) + O(N) + O(N^2) + O(N) =$ **
 | **Prerequisite Elements**| `Element` | Inductive prerequisite terms querying empirical conduct occurrences (`RequireAction`), powers (`RequirePower`), or duties (`RequireDuty`). |
 | **Unified Rule Structure**| $\text{Rule} \equiv \langle \text{id}, \text{prio}, \text{elems}, \text{modality}, \text{action}, \text{obl}, \text{oblg}, \text{csq} \rangle$ | Cartesian record attaching a Hohfeldian modality between parties for an action. |
 | **Jural Modality** | $\text{Modality} ::= \text{Duty} \mid \text{Power}$ | Foundational sort distinguishing first-order conduct from second-order competence. |
-| **Active Duty** | $\text{Duty}(\alpha, A, B, jur) = \mathbf{T}$ | Inductively derived query evaluated across active rules and resolved via preemption maximal selection. |
+| **Active Duty** | $\text{Duty}(\alpha, A, B, jur) = \operatorname{ok}(\text{true})$ | Inductively derived query evaluated across active rules and resolved via preemption maximal selection. |
 | **Claim-Right** | $\text{Claim}(\alpha, B, A, jur) \equiv \text{Duty}(\dots)$ | Hohfeldian correlative theorem (Definitional equality). |
 | **Privilege (Liberty)** | $\text{Privilege}(\alpha, A, B, jur) \equiv \pi_-(\mathcal D(\text{negate}(\alpha), A, B, jur))$ | Established by an effective denial of the duty to refrain; not established by silence alone. |
-| **Legal Power** | $\text{Power}(\alpha, A, B, jur) = \mathbf{T}$ | Derived second-order competence authorizing $A$ to alter $B$'s status via $\alpha$. |
+| **Legal Power** | $\text{Power}(\alpha, A, B, jur) = \operatorname{ok}(\text{true})$ | Derived second-order competence authorizing $A$ to alter $B$'s status via $\alpha$. |
 | **Liability** | $\text{Liability}(\alpha, B, A, jur) \equiv \text{Power}(\dots)$ | Hohfeldian correlative theorem of power (Definitional equality). |
 | **Immunity Shield** | $\text{Immunity}(\alpha, B, A, jur) \equiv \pi_-(\mathcal P(\alpha, A, B, jur))$ | Established by an effective denial of counterparty power; not established by silence alone. |
 | **Disability** | $\text{Disability}(\alpha, A, B, jur) \equiv \text{Immunity}(\dots)$ | Hohfeldian correlative theorem of immunity (Definitional equality). |
@@ -845,7 +845,7 @@ Total dynamic detachment under memoization: $O(N^2) + O(N) + O(N^2) + O(N) =$ **
 | **Remedial Independence**| `isolation_action` | Theorem: Secondary remedial sanctions never defeat primary conduct terms (Forrester Shield). |
 | **Modality Isolation** | `isolation_modality` | Theorem: Primary conduct duties and secondary competence powers never enter mutual conflict. |
 | **Non-Self-Defeat** | `non_self_defeat` | Theorem: Proves $\text{Conflicts}(r, r) = \text{false}$ via action non-self-duality. |
-| **Circumscriptive Defeat** | $\text{IsDefeated}(r, jur) = \mathbf{T}$ | Preemptive defeater suppressing an obligation to $\mathbf{U}$. Enforces the Principle of Revival: a void/defeated rule loses all defeating efficacy against subordinate baselines. |
+| **Circumscriptive Defeat** | $\text{IsDefeated}(r, jur) = \mathbf{T}$ | A defeated rule abstains and loses its defeating efficacy. For a non-joint query, the highest-priority surviving applicable rule determines the consequence; if none survives, the internal detached value is $\mathbf{U}$ and the final relation is false. This enforces the Principle of Revival. |
 | **The Ross Shield** | $\text{Duty}(X)=\operatorname{ok}(\text{true})$, $\text{Duty}(X\oplus Y)=\operatorname{ok}(\text{false})$ | Constructive public theorem: an established duty does not automatically extend to an elective action. |
 | **Hartian Nullity** | `hartian_institutional_nullity` | Theorem: A transition satisfying the stated guard is the identity when power is absent. |
 | **Axiom D Consistency** | $\text{ConsistentJurisdiction}(jur)$ | Substantive assumption: well-formedness together with absence of simultaneous affirmative duties for an action and its dual. |
