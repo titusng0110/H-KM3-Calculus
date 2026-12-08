@@ -1,0 +1,6 @@
+name = "hkm3-proof"
+version = "0.1.0"
+defaultTargets = ["HKM3Proof"]
+
+[[lean_lib]]
+name = "HKM3Proof"
