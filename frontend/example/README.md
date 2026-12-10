@@ -15,65 +15,99 @@ late interest. The remedial payment is CAD 10,500.
 
 ## Observed facts
 
-The caller supplies these Boolean findings through `observe`. The
-showcase constructs each snapshot by explicitly observing false for
-every switch outside that scenario's list of true facts. The caller
-establishes the findings on their own timeline, including whether a
-payment qualifies, whether the one required shipment meets the quantity,
-quality, and destination terms, and whether confidentiality still applies.
+The caller supplies these Boolean facts through `observe`. Each scenario
+supplies false for facts outside its list of true observations. The actor
+identifies who performed the deed or whose conduct the contract finding
+concerns. Grounding `World` is used for physical delivery, payment, and
+the passage of time. Findings of valid exercise and payment during suspension are grounded
+in `meatSaleC`. The sale determines and records breaches.
 
-| Switch | Meaning when observed true |
-| --- | --- |
-| `SellerOwnedGoodsAtFormation` | The seller held title when the contract was formed. |
-| `ContractInEffect` | The contract's ordinary obligations and powers can operate. |
-| `PaymentObligationBreached` | The buyer breached the timely payment obligation. |
-| `FullPaymentReceived` | The contractually required amount has been paid in full. |
-| `LatePaymentWithInterestDuringSuspension` | Qualifying late payment, including interest, was received during suspension. |
-| `DeliverySuspended` | The seller has exercised the suspension power and the delivery duty remains suspended. |
-| `DeliveryDefaultAfterGrace` | Delivery missed the ten-day grace period. |
-| `DeliveryDelayUnexcused` | The delay offered as grounds for termination is chargeable to the seller. |
-| `SurvivingConfidentialityApplies` | The contract has ended and post-termination confidentiality still applies. |
+| Observation | Actor | Grounding | Meaning when true |
+| --- | --- | --- | --- |
+| `SellerOwnedGoodsAtFormation` | Seller | Sale | The seller owned the goods at formation. |
+| `SellerDeliveredGoods` | Seller | World | The seller made the qualifying single shipment to the buyer's warehouse within the delivery period. |
+| `PaymentDeadlinePassed` | World | World | The payment deadline has elapsed. |
+| `BuyerPaidContractPrice` | Buyer | World | The buyer paid the contract price to the seller. |
+| `BuyerPaidContractPriceOnTime` | Buyer | World | The buyer paid that price before the payment deadline. |
+| `BuyerPaidPriceAndInterestLate` | Buyer | World | The buyer paid the late amount, covering the price and accrued interest. |
+| `LatePaymentWithInterestDuringSuspension` | Buyer | Sale | The qualifying late payment occurred during suspension. The physical payment is a separate observation. |
+| `SellerExercisedSuspension` | Seller | Sale | The seller validly exercised P1. |
+| `BuyerExercisedResumption` | Buyer | Sale | The buyer validly exercised P2. |
+| `DeliveryGracePeriodPassed` | World | World | The delivery grace period has elapsed. |
+| `DeliveryDelayUnexcused` | Seller | Sale | The seller is answerable for the delay offered as grounds for termination. |
+| `BuyerExercisedTermination` | Buyer | Sale | The buyer validly exercised P3. |
+| `ConfidentialityPeriodExpired` | World | World | The post-termination confidentiality period has elapsed. |
 
-The status of a power describes whether it is available. The caller
-records its exercise by changing the relevant fact. For example, clearing
-`DeliverySuspended` represents resumption, and clearing
-`ContractInEffect` represents the end of the contract.
+The caller records a **valid exercise** after checking the corresponding
+power in the snapshot before exercise. These observations represent the
+results of that earlier step. The evaluator uses them to derive current
+effect and suspension in the next snapshot, including when the exercise
+itself makes the current power dormant.
+
+## Institutional actions
+
+| Rule | Emitted deed | Actor | Grounding | Trigger |
+| --- | --- | --- | --- | --- |
+| 1 | Record the sale's commencement | Sale | Sale | `Always` |
+| 2 | Contract in effect | Sale | Sale | Commencement and ownership at formation, with the sale neither terminated nor completed |
+| 3 | Delivery obligation suspended | Sale | Sale | Delivery is outstanding under the operative contract, following valid suspension and pending resumption |
+| 4 | Record qualifying delivery | Sale | Sale | A qualifying physical delivery under the formed contract before valid termination |
+| 5 | Record completion of the sale | Sale | Sale | Qualifying delivery is recorded and the contract amount due has been paid in full |
+| 6 | Record buyer's breach of the payment obligation | Sale | Sale | The payment deadline has passed under the formed contract before valid termination, without timely payment |
+| 7 | Record seller's unexcused delivery default after the grace period | Sale | Sale | O1 is active, the delivery grace period has passed, and the seller's delay is unexcused |
+| 120 | Register title passing from seller to buyer | Sale | Sale | The sale is complete |
+
+A seller's delivery is an external fact, distinct from the sale's record
+of that delivery. Recording delivery discharges O1. If payment is still
+due, the applicable payment duty remains active. Receipt of the whole
+amount due closes the contract once delivery is also recorded. Title
+registration implements Table II's ownership postcondition at that
+completion. Table I requires full payment before title passes. A buyer
+who pays before delivery still has a live claim to delivery.
+
+The unconditional rule records commencement. A second rule determines
+whether the sale currently operates. Valid termination or successful
+completion blocks contract effect. Effect, suspension, delivery recording,
+completion, breach findings, and title registration are institutional
+emissions by the sale. The validation tests reject external observations for those deeds.
 
 ## Clause mapping
 
-| Symboleo clause | HMC position and trigger |
-| --- | --- |
-| O1 | Seller's duty to complete the one qualifying warehouse delivery within the delivery period. The seller remains the holder when a carrier delivers. |
-| O2 | Buyer's duty to pay the agreed CAD price before the payment deadline. |
-| O3 | Buyer's duty to pay principal plus interest once the buyer breaches O2. |
-| SO1 and SO2 | Both parties' duties to refrain from disclosing the contract during its term and the applicable survival period. |
-| P1 | Seller's power to suspend O1 after payment default while the required amount remains unpaid. |
-| P2 | Buyer's power to resume O1 after qualifying late payment during suspension. |
-| P3 | Buyer's power to terminate while O1 is effective and an unexcused delivery delay has passed the grace threshold. |
+| Rule | HMC position | Actor and grounding of the action | Trigger |
+| --- | --- | --- | --- |
+| 10 · O1 | Seller's delivery duty | Anyone · World | Contract in effect and qualifying delivery outstanding |
+| 20 · O2 | Buyer's timely payment duty | Buyer · World | Contract in effect, before a payment breach and with the price unpaid |
+| 30 and 31 · O3 | Buyer's duty to pay CAD 10,500 including interest, or the remaining CAD 500 if the buyer already paid the price | Buyer · World | Contract in effect, the payment-breach deed is present, and the full late amount is still unpaid |
+| 40 and 50 · SO1 and SO2 | Each party's duty to refrain from disclosure | The respective party · World | Contract in effect, or a terminated or completed sale with the survival period still open |
+| 60 · P1 | Seller's power to suspend delivery | Seller · Sale | O1 is active, payment was breached, and the full amount remains unpaid |
+| 70 · P2 | Buyer's power to resume delivery | Buyer · Sale | Contract in effect, delivery suspended, full late payment observed in World, and the finding that it occurred during suspension |
+| 80 · P3 | Buyer's power to terminate for delivery delay | Buyer · Sale | The institutional delivery-default deed from Rule 7 is present |
+| 90 | Seller's privilege to refrain from delivery | Dual of O1's Anyone · World delivery | Contract in effect and the institutional suspension deed is present |
+| 100 and 110 | Reciprocal immunities against assignment | The opposing party · Sale | Contract in effect, or an obligation survives the end of the sale |
 
-The formation precondition is represented by a seller-ownership fact.
-An institutional rule registers title passing to the buyer on observed
-full payment, including qualifying late payment during suspension.
-The public snapshot query returns the legal positions. The institutional
-registration is internal to evaluation. Table II's nonassignment
-constraints are modeled as reciprocal immunities against assignment of
-contractual obligations and powers.
+O1 places liability on the seller while permitting a carrier to perform the
+physical delivery. The seller's suspension privilege covers the dual of that
+same delivery action. Buyer payment and disclosure are physical actions.
+Suspension, resumption, termination, assignment, and title registration
+have contractual effect and are grounded in the sale. The immunity holder
+is the counterparty of the party attempting the assignment.
 
-The showcase follows Table II for P1 and P2. P1 targets the seller's
-delivery obligation, while P2 gives the buyer a power to resume it after
-the specified late payment. Table I describes the seller's suspension
-right more broadly. The confidentiality switch follows Table I's term of
-six months **after termination**. Table II's surviving clauses use an
-expression referring to activation. The caller determines whether the
-chosen survival term applies to the snapshot.
+The example uses Table II's suspension of O1 and the buyer's resumption
+power. The late-payment duty represents the unpaid balance of Table II's
+late amount. Once the buyer pays the CAD 10,000 price late, Rule 31
+requires only the CAD 500 interest so the principal is not charged twice. Table I describes the seller's suspension right more broadly.
+The confidentiality period follows Table I's six months after termination.
+Table II uses an expression referring to activation. The expiry finding
+supplies whether the chosen period has elapsed without introducing a clock.
 
 ## The delivery-delay loophole
 
 1. EatMart defaults on payment. The seller acquires P1 and exercises it.
-2. The caller observes `DeliverySuspended = True`. Rule 90 activates a
-   privilege to refrain from delivery, so O1 becomes `D`.
+2. The caller observes `SellerExercisedSuspension = True`. Rule 3 emits
+   the suspension deed and Rule 90 activates the privilege to refrain,
+   so O1 becomes `D`.
 3. The grace period is missed during that excused suspension. The caller
-   observes `DeliveryDefaultAfterGrace = True`.
+   observes `DeliveryGracePeriodPassed = True`.
 
 The earlier showcase granted P3 in step 3 because Rule 80 checked only
 that the contract was active and the grace-period fact was true. The
@@ -97,12 +131,12 @@ obligation from suspension of the whole contract.
 
 ### How the showcase closes it
 
-P3 now requires all three conditions.
+Rule 7 records delivery default for P3 when all three conditions hold.
 
 | Condition | What it establishes |
 | --- | --- |
 | `RequireRelation sellerDelivery` | O1 is effective in the current snapshot. The active contract alone is insufficient when Rule 90 defeats delivery. |
-| `DeliveryDefaultAfterGrace` | The observed delay reached the contract's termination threshold. |
+| `DeliveryGracePeriodPassed` | The contract's delivery grace period has elapsed. |
 | `DeliveryDelayUnexcused` | The delay offered as grounds for termination is chargeable to the seller. This is a separate finding about the delay. |
 
 The first check uses the evaluator's resolved O1 status, so suspension
@@ -130,19 +164,23 @@ subsequent observations.
 | Scenario | Results |
 | --- | --- |
 | Contract in effect before default | O1 and O2 are `T`. O3 and P1 through P3 are `N`. |
-| Buyer defaults on payment | O3 and P1 become `T`. O1 stays `T` until delivery is suspended. |
-| Seller exercises P1 | O1 becomes `D` under the suspension exception. |
+| Seller makes the qualifying delivery | The sale records delivery. O1 and P3 are `N`, and O2 stays `T` while unpaid. |
+| Buyer pays the price on time before delivery | O2 is `N`. O1 stays `T` until the qualifying delivery is recorded. |
+| Qualifying delivery and full payment are recorded | The sale records completion and title. Ordinary duties and powers are `N`, and confidentiality survives. |
+| Payment deadline passes without timely payment | The sale records the breach. O2 becomes `N` and O3 becomes `T`. P1 is `T` while delivery is outstanding. |
+| Buyer pays the price late | The full late-payment duty gives way to the CAD 500 interest balance. |
+| Seller exercises P1 | The suspension deed is emitted, O1 becomes `D`, and P1 becomes `N`. |
 | Delivery misses the grace period while suspended | O1 stays `D` and P3 stays `N`. |
 | Buyer pays principal and interest during suspension | P1 becomes `N` and P2 becomes `T`. Delivery remains excused. |
-| Buyer exercises P2 | O1 returns to `T` and P2 becomes `N`. The earlier excused delay leaves P3 at `N`. |
+| Buyer exercises P2 | The suspension deed stops firing, O1 returns to `T`, and P2 becomes `N`. The earlier excused delay leaves P3 at `N`. |
 | Unexcused delivery delay passes the grace period while O1 is active | P3 is `T`. |
-| Buyer exercises P3 | O1 through O3 and P1 through P3 are `N`. SO1 and SO2 remain `T` while confidentiality survives. |
+| Buyer exercises P3 | Contract effect stops. O1 through O3 and P1 through P3 are `N`. SO1 and SO2 remain `T` while confidentiality survives. |
 | Surviving confidentiality expires | Both surviving duties become `N`. |
 
 These statuses track whether the encoded positions apply or are defeated.
-The observation that O2 was breached activates O3 while the O2 rule
-itself remains applicable at `T` in an active contract. Payment is a
-separate observed fact.
+A missed payment deadline produces a breach deed, closes the timely-duty
+condition, and activates the appropriate late balance. Physical performance stays separate from
+the institutional deeds that acknowledge it.
 
 ## Run the showcase and sanity tests
 
@@ -156,6 +194,11 @@ cabal test sale-example-tests
 [Test.hs](Test.hs) runs the observation sequence using `observe` and
 `queryAll`. It checks payment default, suspension, late payment,
 resumption, effective termination grounds, surviving confidentiality,
-and the distinction between an absent observation and an explicit
-false one. The regression cases exercise both the original suspension
-loophole and the risk of reviving an excused delay after resumption.
+the attribution of every input and relation, and the distinction between an
+absent observation and an explicit false one. The tests also check
+that rule-produced states reject external observations, qualifying
+delivery leaves unpaid amounts due, payment alone leaves delivery due,
+and title registers at completion after both performances. Excused
+delays do not enable termination during or after suspension. Before
+recording an exercise in a legal scenario, the test checks that the
+corresponding power is active in the preceding snapshot.
