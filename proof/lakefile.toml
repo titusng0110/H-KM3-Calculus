@@ -1,6 +1,10 @@
-name = "hkm3-proof"
+name = "hmc-proof"
 version = "0.1.0"
-defaultTargets = ["HKM3Proof"]
+defaultTargets = ["HMCProof"]
 
 [[lean_lib]]
-name = "HKM3Proof"
+name = "HMCProof"
+
+[[lean_exe]]
+name = "hmc-conformance"
+root = "HMCConformance"

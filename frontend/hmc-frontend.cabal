@@ -1,0 +1,35 @@
+cabal-version: 2.4
+name: hmc-frontend
+version: 0.1.0.0
+build-type: Simple
+
+library
+  exposed-modules: HMC.Syntax, HMC.Invariants, HMC.Query
+  hs-source-dirs: src
+  build-depends: base >=4.12 && <5, containers >=0.6
+  default-language: Haskell2010
+  ghc-options: -Wall
+
+executable sale-example
+  main-is: Main.hs
+  hs-source-dirs: example
+  build-depends: base >=4.12 && <5, containers >=0.6, hmc-frontend
+  default-language: Haskell2010
+  ghc-options: -Wall
+
+test-suite frontend-tests
+  type: exitcode-stdio-1.0
+  main-is: Main.hs
+  hs-source-dirs: test
+  build-depends: base >=4.12 && <5, containers >=0.6, hmc-frontend
+  default-language: Haskell2010
+  ghc-options: -Wall
+
+test-suite sale-example-tests
+  type: exitcode-stdio-1.0
+  main-is: Test.hs
+  other-modules: Main
+  hs-source-dirs: example
+  build-depends: base >=4.12 && <5, containers >=0.6, hmc-frontend
+  default-language: Haskell2010
+  ghc-options: -Wall -main-is Test.main

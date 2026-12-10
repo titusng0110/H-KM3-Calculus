@@ -1,22 +1,28 @@
 #!/bin/sh
 set -eu
 
-script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-proof_dir=$(CDPATH= cd -- "$script_dir/.." && pwd)
-repo_dir=$(CDPATH= cd -- "$proof_dir/.." && pwd)
-temporary_dir=$(mktemp -d "${TMPDIR:-/tmp}/hkm3-conformance.XXXXXX")
-trap 'rm -rf "$temporary_dir"' EXIT HUP INT TERM
-
-if command -v runghc >/dev/null 2>&1; then
-  runghc_command=runghc
-elif [ -x "$HOME/.ghcup/bin/runghc" ]; then
-  runghc_command="$HOME/.ghcup/bin/runghc"
-else
-  printf '%s\n' 'runghc was not found; install GHC or add it to PATH.' >&2
+structured=${1:-50000}
+random=${2:-$structured}
+for count in "$structured" "$random"; do
+  case "$count" in
+    ''|*[!0-9]*|0[0-9]*) printf '%s\n' 'Supply nonnegative decimal scenario counts.' >&2; exit 1 ;;
+  esac
+done
+count=$((structured + random))
+if [ "$count" -le 0 ]; then
+  printf '%s\n' 'Supply at least one scenario.' >&2
   exit 1
 fi
+seed=${3:-$(od -An -N4 -tu4 /dev/urandom | tr -d '[:space:]')}
 
-"$runghc_command" -i"$repo_dir/frontend/src" "$script_dir/HaskellMain.hs" > "$temporary_dir/haskell.out"
-(cd "$proof_dir" && lake env lean --run "$script_dir/LeanMain.lean") > "$temporary_dir/lean.out"
-diff -u "$temporary_dir/haskell.out" "$temporary_dir/lean.out"
-printf '%s\n' 'Matched 20,000 query/error-category results across 5,000 generated contexts.'
+proof_dir=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+repo_dir=$(CDPATH= cd -- "$proof_dir/.." && pwd)
+scratch=$(mktemp -d "${TMPDIR:-/tmp}/hmc-conformance.XXXXXX")
+trap 'rm -rf "$scratch"' EXIT HUP INT TERM
+
+printf 'Conformance cases: %s structured, %s randomized. Random seed: %s\n' "$structured" "$random" "$seed"
+ghc -O1 -Wall -Werror -i"$repo_dir/frontend/src" -i"$proof_dir/conformance" -outputdir "$scratch" \
+  -o "$scratch/haskell-conformance" "$proof_dir/conformance/HaskellMain.hs"
+(cd "$proof_dir" && lake build hmc-conformance)
+"$scratch/haskell-conformance" "$structured" "$random" "$seed" > "$scratch/cases.jsonl"
+"$proof_dir/.lake/build/bin/hmc-conformance" "$count" < "$scratch/cases.jsonl"

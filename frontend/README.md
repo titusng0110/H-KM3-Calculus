@@ -1,818 +1,808 @@
-# H-KM3 syntax, invariants, and mechanisms
+# HMC syntax, invariants, and evaluation
 
-This document specifies the current Haskell frontend. It presents the
-lawyer-facing notation first and then describes the rules that the
-implementation validates and the mechanisms it uses to answer a query.
+HMC evaluates the legal state of a forum at one clock tick. The input is a
+registry of jurisdictions and an observation register of Boolean facts. Rules
+can establish Hohfeldian relations or emit institutional actions. The
+evaluator validates the whole forum, resolves dependencies and exceptions,
+and assigns TDNU statuses to its defined relations.
 
-Contents: [public syntax](#2-public-syntax) ·
-[snapshot boundary](#3-one-snapshot-strictly-binary-factual-and-query-boundaries) ·
-[observations](#4-factual-observation-mechanism) ·
-[action equivalence](#5-action-equivalence-and-normalization) ·
-[relation types](#6-the-four-relation-types) ·
-[normative logic](#7-normative-values-and-condition-logic) ·
-[precedence](#8-source-jurisdictions-and-precedence) ·
-[defeat](#9-direct-conflicts-defeat-and-revival) ·
-[joint exclusions](#10-joint-exclusions-and-component-defeat) ·
-[queries](#11-detachment-how-a-query-is-answered) ·
-[invariants](#12-validation-invariants) ·
-[dependency graph](#13-dependency-graph-mechanism) ·
-[sale example](#15-example-sale-of-goods)
+## Contents
 
-## 1. Base types and identifiers
+- [Base types and identifiers](#base-types-and-identifiers)
+- [Public syntax](#public-syntax)
+- [Snapshot and query boundary](#snapshot-and-query-boundary)
+- [Facts, observations, and institutional actions](#facts-observations-and-institutional-actions)
+- [Action equivalence and severability](#action-equivalence-and-severability)
+- [Hohfeldian relations and opposites](#hohfeldian-relations-and-opposites)
+- [TDNU and Boolean conditions](#tdnu-and-boolean-conditions)
+- [Source jurisdictions and precedence](#source-jurisdictions-and-precedence)
+- [Direct defeat and revival](#direct-defeat-and-revival)
+- [Joint exclusions and component defeat](#joint-exclusions-and-component-defeat)
+- [How queries are evaluated](#how-queries-are-evaluated)
+- [Validation invariants](#validation-invariants)
+- [Dependency graph and evaluation order](#dependency-graph-and-evaluation-order)
+- [Indexes and operational limits](#indexes-and-operational-limits)
+- [Running the frontend](#running-the-frontend)
 
-```text
-τ_base ::= Bool | String | Int
-
-Priority       ≜ Int
-JurisdictionId ≜ String
-Agent          ≜ String
-```
-
-An `Agent` identifies a legal actor and has decidable equality:
-
-```text
-(=) : Agent × Agent → Bool
-```
-
-In Haskell, `Agent` and `JurisdictionId` are type synonyms for `String`, and
-`Priority` is an unbounded `Integer`. They are not distinct runtime wrapper
-types. There is no built-in list of agents or jurisdictions, and there are no
-special positive- or negative-infinity priority values.
-
-## 2. Public syntax
-
-### 2.1 Actions and optional actors
-
-```text
-o ∈ OptionAgent ::=
-    None
-  | Some(a)                          (a : Agent)
-
-α, β ∈ Action ::=
-    atom(s, o)                       (s : String, o : OptionAgent)
-  | joint(α, β)
-  | elective(α, β)
-  | negate(α)
-```
-
-An atom's name and optional actor are part of its identity. `None` and
-`Some(a)` are distinct; no actor is inferred when `None` is used. An atom is
-not automatically linked to the holder or counterparty of a relation that
-mentions it.
-
-`joint(α, β)` describes both actions. `elective(α, β)` describes an
-alternative over the actions. `negate(α)` is the action's dual. These are
-**action terms**, not rule conditions or legal relations.
-
-### 2.2 Relation types and conditions
-
-```text
-h ∈ HohfeldianType ::=
-    Duty
-  | Privilege
-  | Power
-  | Immunity
-
-e ∈ Element ::=
-    Always
-  | Never
-  | requireAction(α)                 (α : Action)
-  | requireRelation(q)               (q : JuralRelation)
-  | and_K(e₁, e₂)
-  | or_K(e₁, e₂)
-  | not_M3(e)
-```
-
-`requireAction` checks a factual action value in the snapshot.
-`requireRelation` asks whether a legal relation is established in that same
-snapshot. `and_K`, `or_K`, and `not_M3` combine **conditions**; they do not
-create compound actions. `Always` and `Never` are unconditional true and
-false conditions.
-
-### 2.3 Records
-
-```text
-q ∈ JuralRelation ≜ {
-  type         : HohfeldianType,
-  action       : Action,
-  holder       : Agent,
-  counterparty : Agent,
-  jurisdiction : JurisdictionId
-}
-
-r ∈ Rule ≜ {
-  priority   : Priority,
-  condition  : Element,
-  conclusion : JuralRelation
-}
-
-J ∈ Jurisdiction ≜ {
-  id       : JurisdictionId,
-  priority : Priority,
-  rules    : FinSet(Rule)
-}
-```
-
-A rule's **source jurisdiction** is the jurisdiction whose `rules` set
-contains it. Its conclusion's `jurisdiction` is the **target jurisdiction**
-where the relation arises. They may differ. Every target jurisdiction named by
-a rule conclusion or a `requireRelation` must be registered.
-
-A jurisdiction's rules form a finite set. In Haskell, exact duplicate `Rule`
-values collapse into one set member; distinct rules in one jurisdiction may
-not share a priority.
-
-### 2.4 Public notation and Haskell names
-
-| Public notation | Haskell |
-| --- | --- |
-| `None`, `Some(a)` | `Nothing`, `Just a` |
-| `atom`, `joint`, `elective`, `negate` | `Atom`, `Joint`, `Elective`, `Negate` |
-| `requireAction`, `requireRelation` | `RequireAction`, `RequireRelation` |
-| `and_K`, `or_K`, `not_M3` | `AndK`, `OrK`, `NotM3` |
-| Relation fields `type`, `action`, `holder`, `counterparty`, `jurisdiction` | `relationType`, `action`, `holder`, `counterparty`, `jurisdiction` |
-| Rule fields `priority`, `condition`, `conclusion` | `rulePriority`, `condition`, `conclusion` |
-| Jurisdiction fields `id`, `priority`, `rules` | `jurisdictionId`, `jurisdictionPriority`, `rules` |
-
-The four `HohfeldianType` constructors have the same names in both notations.
-`Claim`, `NoRight`, `Liability`, and `Disability` are not separate public
-constructors in this frontend.
-
-## 3. One snapshot: strictly binary factual and query boundaries
-
-H-KM3 represents **one exact snapshot moment in time**. At that moment, an
-observed atomic action has exactly one factual value: **true or false**. A
-compound action's factual value is also true or false, computed from its
-atoms. A successful relation `query` likewise returns exactly **true or
-false**.
-
-There is no factual pending state, latency state, or third value meaning “not
-yet.” A false observation means false at the snapshot being evaluated; it does
-not mean that the action will never happen. To represent a later moment, the
-application supplies a new snapshot with new observations and, if needed, new
-jurisdictions or rules. The evaluator does not advance time, remember event
-history, or change legal relations as a side effect of querying a power.
-
-The implementation uses an internal three-valued normative domain, explained
-in §7. Its `U` means **normative abstention**: no effective rule establishes
-or expressly denies the core position. It is not a pending observation, a
-third factual action value, or a third successful result from `query`.
-
-### 3.1 Conceptual operations
-
-With the registered jurisdictions and observations understood as the current
-runtime context, the successful lawyer-facing operations are:
-
-```text
-observe : Action × Bool → Unit
-query   : JuralRelation → Bool
-```
-
-`observe` accepts **atomic actions only**. A compound or negated action cannot
-be observed directly. `query` asks whether the given relation is established in
-its target jurisdiction.
-
-These are the successful boundaries. Invalid observation input and invalid
-contexts produce explicit errors; an error is neither `false` nor a pending
-legal answer.
-
-### 3.2 Haskell operations
-
-The Haskell API passes an immutable context explicitly:
+## Base types and identifiers
 
 ```haskell
-emptyContext :: Context
-addJurisdiction :: Jurisdiction -> Context -> Context
-observe :: Action -> Bool -> Context -> Either ObservationError Context
-validate :: Context -> Either ValidationError ()
-query :: Context -> JuralRelation -> Either ValidationError Bool
+type Agent          = String
+type JurisdictionId = String
+type Priority       = Integer
+type RuleId         = (JurisdictionId, Priority)
+
+world, anyone :: Agent
+world  = "World"
+anyone = "Anyone"
 ```
 
-Each operation that updates a context returns a new value. Adding a
-jurisdiction with an existing ID replaces that jurisdiction in the resulting
-context. Observing the same atom again replaces its previous factual value.
-Neither operation updates a previously retained context.
+`Agent` and `JurisdictionId` are type synonyms. The role of a string comes
+from its field and the surrounding rule. Identifiers use ordinary
+case-sensitive string equality. Priorities are unbounded integers, including
+zero and negative values. Higher numbers have higher precedence.
 
-`evalElement :: Context -> Element -> Either ValidationError M3` is also
-exported for inspecting a condition. `equivalentAction`, the `M3` constructors,
-and the `notM3`, `andK`, `orK`, and `condM3` functions are exported as well.
-
-## 4. Factual observation mechanism
-
-Only an atom can be passed to `observe`; otherwise it returns
-`NonAtomicObservation`. For every atom appearing inside a `requireAction`
-condition in any registered rule, the context must contain an explicit true
-or false observation. This includes atoms nested in compound actions and
-conditions, including branches that happen to be inactive in the snapshot.
-`evalElement` similarly requires the atoms in the standalone condition it
-receives.
-
-An atom used only in a rule conclusion, `requireRelation`, or the queried
-relation does not require an observation merely because it is mentioned. If a
-rule that establishes a required relation has its own `requireAction`, the
-atoms in that condition must still be observed. An arbitrary action value that
-an application has never supplied to the frontend cannot be discovered by the
-frontend.
-
-A missing required observation produces `MissingObservations`; it does **not**
-default to false. Once the required atomic observations are present, factual
-compound-action values are Boolean:
-
-```text
-observed(joint(α, β))    = observed(α) AND observed(β)
-observed(elective(α, β)) = observed(α) OR  observed(β)
-observed(negate(α))      = NOT observed(α)
-```
-
-The connectives above describe how `requireAction` evaluates factual action
-terms. They do not turn a duty over an elective action into separate duties.
-
-## 5. Action equivalence and normalization
-
-Before actions are compared for relation matching, the frontend normalizes
-them. Both `joint` and `elective` are associative, commutative, and
-idempotent. Negation is involutive and obeys De Morgan duality:
-
-```text
-joint(α, β)                 ≡ joint(β, α)
-joint(joint(α, β), γ)       ≡ joint(α, joint(β, γ))
-joint(α, α)                 ≡ α
-
-elective(α, β)              ≡ elective(β, α)
-elective(elective(α, β), γ) ≡ elective(α, elective(β, γ))
-elective(α, α)              ≡ α
-
-negate(negate(α))           ≡ α
-negate(joint(α, β))         ≡ elective(negate(α), negate(β))
-negate(elective(α, β))      ≡ joint(negate(α), negate(β))
-```
-
-The normalizer pushes negation down to atoms, flattens like operators, sorts
-components, and removes duplicate components. `equivalentAction` tests
-whether the resulting normalized terms are equal. No general distribution
-between `joint` and `elective`, and no inference from a duty over one action
-to a duty over an alternative, is added by normalization.
-
-An action term is not equivalent to its own dual under these normalization
-rules. This is a property of action-term identity; factual observation and
-normative resolution are separate mechanisms.
-
-An affirmative duty or power over a joint action covers its individual joint
-components. A component that is itself elective stays an alternative. For
-example, a duty over `joint(elective(A, B), C)` covers the elective action and
-C; it does not separately establish a duty to do A or a duty to do B.
-
-## 6. The four relation types
-
-Internally, the frontend resolves two kinds of core position: a **conduct**
-position based on duty and a **competence** position based on power. The
-following table states how a public relation is mapped before rules are
-matched. Here `H` is the public holder, `C` is its counterparty, and `J` is
-its target jurisdiction.
-
-| Public relation | Core kind | Core action | Core acting party | Core affected party | Rule asserts |
-| --- | --- | --- | --- | --- | --- |
-| `Duty(α, H, C, J)` | Conduct | `α` | `H` | `C` | affirmative |
-| `Privilege(α, H, C, J)` | Conduct | `negate(α)` | `H` | `C` | denial |
-| `Power(α, H, C, J)` | Competence | `α` | `H` | `C` | affirmative |
-| `Immunity(α, H, C, J)` | Competence | `α` | `C` | `H` | denial |
-
-Thus a privilege to do α is represented as a denial of the holder's duty to
-refrain from α. An immunity held by H against C is a denial of C's power over H.
-The target jurisdiction remains J in every row. Rules match only when the core
-kind, normalized action as applicable, ordered parties, and target
-jurisdiction match.
-
-Silence does not by itself establish a privilege or immunity. Likewise, a
-negative core result is an express denial, not merely the absence of an
-affirmative rule. The Boolean projections are specified in §7.3.
-
-## 7. Normative values and condition logic
-
-### 7.1 Internal three-valued domain
-
-```text
-M3 ::= T | F | U
-```
-
-For a core position, `T` is an affirmative normative outcome, `F` is an
-express negative normative outcome, and `U` is abstention. These values are
-internal to normative resolution and condition evaluation; they do not add a
-third factual observation or a pending state to `query`.
-
-### 7.2 Connectives
-
-`not_M3` is involutive and leaves abstention unchanged:
-
-| `x` | `not_M3(x)` |
-| --- | --- |
-| T | F |
-| F | T |
-| U | U |
-
-`and_K` and `or_K` use the strong Kleene tables:
-
-| `and_K` | T | F | U |
-| --- | --- | --- | --- |
-| **T** | T | F | U |
-| **F** | F | F | F |
-| **U** | U | F | U |
-
-| `or_K` | T | F | U |
-| --- | --- | --- | --- |
-| **T** | T | T | T |
-| **F** | T | F | U |
-| **U** | T | U | U |
-
-The Haskell function `condM3 condition whenTrue whenFalse` selects
-`whenTrue` for T, `whenFalse` for F, and U for U—even if both branches are
-equal. It is an exported logic function, not an `Element` constructor in the
-public grammar above.
-
-`Always` evaluates to T and `Never` to F. `requireAction` embeds the Boolean
-factual action value as T or F. `requireRelation` embeds the **Boolean public
-query result** as T or F. Therefore an absent relation makes
-`not_M3(requireRelation(q))` T. The current condition grammar has no U-valued
-leaf, so an `Element` made only from these constructors evaluates to T or F;
-U remains relevant to internal normative detachment and the exported M3
-functions.
-
-### 7.3 Boolean query projection
-
-A successful public query tests its normalized core value as follows:
-
-| Core value | `Duty` or `Power` query | Corresponding `Privilege` or `Immunity` query |
+| Identifier | Meaning in an actor field | Meaning in a grounding field |
 | --- | --- | --- |
-| T | `true` | `false` |
-| F | `false` | `true` |
-| U | `false` | `false` |
+| `world` | Nature, such as a storm | Brute physical reality |
+| `anyone` | A pattern allowing any concrete person or jurisdiction | The ordinary registry lookup applies to grounding strings other than `world` |
+| A named identifier | That person, organization, or jurisdiction | The named registered jurisdiction |
 
-“Corresponding” means the same core kind, action, ordered parties, and target
-after applying the mappings in §6. In particular, the corresponding
-privilege uses the dual action, and the corresponding immunity reverses the
-public holder and counterparty. U makes both corresponding public queries
-false. A `false` public result alone therefore does not tell a caller whether
-the core value was F or U.
+Actor and grounding are independent. `Atom "deliver" "FedEx" world` is a
+physical act by FedEx, `Atom "storm" world world` is a physical event caused
+by nature, and `Atom "record-delivery" "sale-contract" "sale-contract"` is
+a deed grounded in the contract's institutional order. A relation has a
+separate field for the target jurisdiction where the position arises.
 
-## 8. Source jurisdictions and precedence
+## Public syntax
 
-A query for a relation in target jurisdiction J considers rules from **all**
-registered source jurisdictions whose conclusions can establish a matching
-core position in J. A rule concluding a relation in another target jurisdiction
-does not establish that queried relation.
+### Action terms and conditions
 
-The effective priority of a rule is the lexicographic pair:
+The following grammar uses the Haskell constructor names. Lowercase names
+stand for arguments.
 
 ```text
-(source jurisdiction priority, rule priority)
+Action       ::= Atom name actor grounding
+               | Joint Action Action
+               | Elective Action Action
+               | Negate Action
+
+HohfeldianType ::= Duty | Privilege | Power | Immunity
+
+Element      ::= Always
+               | Never
+               | RequireAction Action
+               | RequireRelation JuralRelation
+               | And Element Element
+               | Or Element Element
+               | Not Element
+
+Conclusion   ::= Rel JuralRelation
+               | Act Action
 ```
 
-Larger values take precedence. The source jurisdiction priority is compared
-first; local rule priority is compared only when the source jurisdiction
-priority is equal. For example, a rule of local priority 1 in a source ranked
-20 outranks a rule of local priority 100 in a source ranked 10.
+The action constructors describe conduct. `Joint A B` describes A and B
+together. `Elective A B` describes an alternative. `Negate A` is the dual
+of the action. The condition constructors operate on Boolean tests. For
+example, `Not (RequireAction A)` tests for nonperformance. A `Rel`
+conclusion with `relationType = Duty` and `action = Negate A` imposes a
+duty to refrain.
 
-Valid contexts require unique jurisdiction priorities across all registered
-jurisdictions and unique local rule priorities within each source
-jurisdiction. Consequently two distinct rules in a valid context cannot have
-the same effective priority, and the local-priority comparison is needed only
-between rules from the same source jurisdiction. A rule is identified internally by
-`(source jurisdiction ID, rule priority)`; the target jurisdiction is carried
-in its conclusion.
+### Relation, rule, and context records
 
-## 9. Direct conflicts, defeat, and revival
+| Record | Fields and types |
+| --- | --- |
+| `JuralRelation` | `relationType :: HohfeldianType`, `action :: Action`, `holder :: Agent`, `counterparty :: Agent`, `jurisdiction :: JurisdictionId` |
+| `Rule` | `rulePriority :: Priority`, `condition :: Element`, `conclusion :: Conclusion` |
+| `Jurisdiction` | `jurisdictionId :: JurisdictionId`, `jurisdictionPriority :: Priority`, `rules :: Set Rule` |
+| `Context` | `jurisdictionRegistry :: Map JurisdictionId Jurisdiction`, `observations :: Map Action Bool` |
+| `LegalState` | A type synonym for `Map JuralRelation TDNU` |
 
-Direct conflict is scoped to the same core kind, ordered parties, and target
-jurisdiction. Within that scope the frontend recognizes:
+A rule's **source jurisdiction** owns the rule set. The **target
+jurisdiction** of a relational conclusion is the value of that relation's
+`jurisdiction` field. An institutional action carries its own grounding
+instead. The source jurisdiction determines the rule's place in the
+precedence order. The relation target and the action grounding identify
+where the respective legal position and deed arise.
 
-1. An affirmative and a negative position over the same covered action.
-2. Two affirmative **conduct** positions for an action and its dual.
+A `Rel` conclusion declares a legal position. An `Act` conclusion produces
+a discrete institutional fact when its condition is true. A jurisdiction's
+rules form a set, so two identical Haskell `Rule` values collapse into one
+member. Distinct rules in that set must have distinct local priorities.
 
-The second case is specific to conduct; the frontend does not declare powers
-over an action and its dual to be direct conflicts merely because the actions
-are dual. Affirmative joint rules cover their individual joint components for
-matching. Negative positions cover their exact normalized core action; an
-exact denial of a joint position does not itself assert a denial of either
-component.
+## Snapshot and query boundary
 
-A rule is effective for a covered action when its condition is T and it is not
-defeated for that action. A higher-precedence direct conflicting rule defeats
-it only if that higher rule is itself effective at the relevant conflicting
-action. The joint-exclusion mechanisms in §10 add the other ways a rule can be
-defeated. A defeated rule cannot act as a defeater, so a lower rule can revive
-when the rule defeating it is itself defeated. Effectiveness is evaluated for
-the relevant component: defeat of one component of a joint rule does not by
-itself defeat every other component.
+### Public operations
 
-## 10. Joint exclusions and component defeat
+```haskell
+observe  :: Action -> Bool -> Context -> Either ValidationError Context
+validate :: Context -> Either ValidationError ()
+queryAll :: Context -> Either ValidationError LegalState
+query    :: Context -> JuralRelation -> Either ValidationError TDNU
+```
 
-A **joint exclusion** is either:
+`observe`, `queryAll`, and `query` are available from `HMC.Query`.
+`validate` is available from `HMC.Invariants` for callers that want to
+check a forum explicitly. Both query functions already run validation.
 
-* an exact negative core position over `joint(A, B, ...)`; or
-* an affirmative conduct position whose action is the dual of such a joint
-  action, such as `Duty(elective(negate(A), negate(B)))`.
+- `observe deed value context` records a concrete Boolean fact and returns a
+  new context. Recording the same atom again replaces its value in the
+  returned context. Applications can supply observations incrementally.
+- `queryAll context` is the snapshot query. Each map key is one canonical,
+  defined relation component and each value is `T`, `D`, or `N`. Joint
+  duties and powers contribute their severable components. Privileges,
+  immunities, and elective components retain their whole canonical action.
+- `query context relation` returns `T`, `D`, `N`, or `U` for a single
+  canonical relation component. A target that still splits after
+  normalization produces `Left (NonAtomicQuery relation)`. A legal
+  jurisdiction reference with no defining rule for the requested component
+  produces `Right U`.
 
-An affirmative joint rule can contain an exclusion as one of its components;
-the exclusion is evaluated at that component without automatically defeating
-unrelated components of the same rule. A negative joint exclusion remains an
-exact denial. It does not independently establish a negative position for A
-or for B.
+A returned `Left` identifies an invalid input, forum, or query target.
+`Right N` identifies a defined relation with dormant supporting rules.
+`Right U` identifies normative silence for the requested component.
+The snapshot has keys for all defined components, including the dormant
+and defeated ones. Looking up an absent canonical key is equivalent to a
+successful single-component query returning `U`.
 
-Two complementary priority mechanisms are applied within the same core kind,
-ordered parties, and target jurisdiction:
+### Time and the two state domains
 
-1. **Defeating the exclusion.** If every excluded component has an effective
-   affirmative supporting rule with precedence strictly higher than the
-   exclusion, the exclusion is defeated. Different components can be
-   supported by one joint rule or by separate rules, including rules from
-   different source jurisdictions. An inactive, defeated, missing, or
-   insufficiently ranked supporter cannot supply its component.
-2. **Defeating a component.** A rule affirming one excluded component can be
-   defeated when a higher-precedence exclusion is itself effective and every
-   *other* excluded component has an effective affirmative supporting rule
-   with precedence strictly higher than the component rule being considered.
-   Those supporting rules need not outrank the exclusion. A supporter may
-   cover more than one of the other components.
+A context describes one tick. An observed atom and every Boolean condition
+have two possible truth values during that tick. A false observation records
+that the deed did not occur in this snapshot. A relation query has four
+possible normative outcomes, described under
+[TDNU and Boolean conditions](#tdnu-and-boolean-conditions).
 
-Both mechanisms use the same lexicographic source-and-local precedence from
-§8, and both recursively account for defeat and revival. A joint exclusion
-is not distributed into individual negative conclusions merely because its
-components are inspected.
+Institutional deeds can become true earlier in the evaluation of the same
+tick and activate downstream rules. The evaluator calculates this in
+dependency order from the context. Each query is a pure computation and
+neither query modifies the observation register. An application supplies a
+new context when it wants to evaluate later facts or a different set of
+rules. A `Power` describes legal competence. A rule with an `Act`
+conclusion describes an institutional deed that can actually be emitted.
 
-For the same parties and target jurisdiction, these examples use one source
-jurisdiction, so the displayed local priorities determine precedence:
+## Facts, observations, and institutional actions
+
+### Concrete observations and static input coverage
+
+An observation key is a literal `Atom` with a concrete actor. A natural
+event may use `world` as its actor. A physical atom uses `world` as its
+grounding. Every other grounding must be registered. `observe` checks
+the supplied action's grounding and shape before inserting it. Construction
+of the observation map directly is also supported, and whole-context
+validation applies the same checks to those entries.
+
+For each atom appearing in a `RequireAction` condition, the validator checks
+that the forum can supply the fact. For a named actor, coverage requires
+either the exact observation key or a rule with an exact matching
+`Act` conclusion. An explicit observation of `False` supplies coverage.
+A dormant producer also supplies static coverage, since it defines who
+computes the fact. An atom mentioned only as the conduct of a relation
+conclusion, prerequisite, or query creates no observation requirement by
+itself.
+
+A missing required input produces `MissingObservations`. Coverage is
+checked in every branch of every registered rule. For example,
+`Or Always (RequireAction A)` still requires a source for A. Once the
+context validates, Boolean evaluation can short-circuit the right branch.
+
+### Existential actor patterns
+
+`anyone` can appear in an action inside a `RequireAction` condition or a
+relation. The fact matcher first checks the deed name and grounding, then
+matches the actor directionally.
+
+```haskell
+matchesAgent patternAgent actual
+  | patternAgent == anyone && actual /= world = True
+  | otherwise = patternAgent == actual
+```
+
+The `actual` argument comes from concrete observations or emitted deeds.
+`Anyone` is invalid as the actor of either kind of fact and is also
+invalid in a relation's holder or counterparty field.
+
+For `RequireAction (Atom name anyone grounding)`, static coverage asks
+whether an observation or institutional producer exists for that **name and
+grounding**. At runtime the condition is true when at least one matching
+concrete actor's fact is true. For example, with
+`Atom "deliver_wheat" "FedEx" world` observed as true, the wildcard
+condition for wheat delivered in physical reality holds. A feed containing
+only a wheat delivery attributed to `world` supplies coverage and makes
+the wildcard condition false. With no input for wheat delivery in that
+grounding at all, validation reports the missing wildcard atom. An
+observation in another grounding supplies a different fact.
+
+In a relation, the wildcard describes delegable conduct. For example,
+the following relation holds Alice liable for delivery while allowing
+FedEx to perform it.
+
+```haskell
+JuralRelation Duty
+  (Atom "deliver_wheat" anyone world) "Alice" "Buyer" "sale-contract"
+```
+
+A rule can test performance with `RequireAction (action deliveryDuty)`.
+Alice remains the holder. A query for the legal duty that specifically
+requires FedEx's performance is a different relation from Alice's duty over
+delegable performance. The action pattern is part of the exact normative
+key and the factual matcher applies when an action condition is evaluated.
+Each wildcard atom is an independent existential test. For example,
+`Joint (Atom "pack" anyone world) (Atom "ship" anyone world)` can be
+satisfied by a packer and a different shipper.
+
+### Institutional producers
+
+An `Act` rule emits an atom if its condition holds. Several rules may
+produce the same atom. Any triggered producer suffices to make it true,
+and the evaluator records the deed once for the tick. If every producer
+is dormant, the deed evaluates to false. All potential matching producers
+are dependencies of a rule that reads the deed, including producers
+matched by an `anyone` pattern.
+
+A fact has one source of truth, either the observation register or the
+institutional producers. The same exact atom in both is
+`ContentiousObservation`, even if the supplied observation is false or
+the producer's condition is `Never`. A foreign institutional deed can be
+observed when its grounding is registered and the forum contains no
+producer for that exact deed. This lets the caller supply, for example,
+a foreign judgment as input without importing rules that generate it.
+
+The actor and grounding of a proposed institutional action must fall
+within the source jurisdiction's authority. The full authority test is
+listed under [Category E](#category-e-institutional-authority).
+
+### Compound factual action values
+
+Once the atoms can be supplied, compound factual action tests use ordinary
+Boolean connectives.
 
 ```text
-10: Duty(A)
-15: Privilege(negate(joint(A, B)))
-20: Duty(B)
-
-query Duty(A)                       = false
-query Duty(B)                       = true
-query Duty(joint(A, B))             = false
+occurred(Joint A B)    = occurred(A) AND occurred(B)
+occurred(Elective A B) = occurred(A) OR occurred(B)
+occurred(Negate A)     = NOT occurred(A)
 ```
 
-The effective exclusion at 15 and effective B at 20 defeat the lower A at 10.
-A corresponding affirmative exclusion follows the same component rule:
+In particular, negating a wildcard atom negates its existential test. It is
+true when there is an adequate input feed and no matching concrete actor
+performed the deed. The factual disjunction for `Elective` is separate
+from the legal rules for an obligation or power over a choice.
+
+## Action equivalence and severability
+
+### Canonical form
+
+Both `Joint` and `Elective` obey associativity, commutativity, and
+idempotence. Negation is involutive and obeys De Morgan duality.
 
 ```text
-10: Duty(A)
-12: Duty(B)
-20: Duty(elective(negate(A), negate(B)))
+Joint A B                  ≡ Joint B A
+Joint (Joint A B) C        ≡ Joint A (Joint B C)
+Joint A A                  ≡ A
 
-query Duty(A)                       = false
-query Duty(B)                       = true
-query Duty(elective(negate(A), negate(B))) = true
+Elective A B               ≡ Elective B A
+Elective (Elective A B) C  ≡ Elective A (Elective B C)
+Elective A A               ≡ A
+
+Negate (Negate A)          ≡ A
+Negate (Joint A B)         ≡ Elective (Negate A) (Negate B)
+Negate (Elective A B)      ≡ Joint (Negate A) (Negate B)
 ```
 
-If the affirmative exclusion instead has priority 5, effective A at 10 and B
-at 20 defeat it. An exclusion alone does not defeat A when the other necessary
-component has no effective qualifying support.
+`normalizeAction` pushes negation to atoms, flattens each run of the same
+operator, sorts its components using the action ordering, removes
+duplicates, and rebuilds the term. A relation's canonical form applies
+this process to the action while preserving its type, parties, and target.
+These equations define the implemented normalization. General distributive
+or Boolean satisfiability reasoning is outside this action identity check.
+In particular, the name, actor, and grounding of a canonical atom remain
+part of its identity.
 
-Components originating from the **same** joint rule have the same priority.
-That rule cannot be its own strictly higher-priority supporter for another of
-its components. If no other higher-priority support resolves an opposing pair,
-and the opposite duties remain established, validation reports
-`InconsistentDuties` rather than selecting a component arbitrarily.
+### Smallest legal components
 
-## 11. Detachment: how a query is answered
+| Canonical relation | Components |
+| --- | --- |
+| `Duty (Joint A B ...)` | One duty for each top-level joint component |
+| `Power (Joint A B ...)` | One power for each top-level joint component |
+| `Duty (Elective A B)` or `Power (Elective A B)` | One relation over the whole alternative |
+| `Privilege A` or `Immunity A` | One exact relation over the whole canonical action |
+| A duty or power over an atom or its negation | One relation over that action |
 
-After validation, the frontend normalizes the requested relation (§6) and
-resolves its core position:
+For example, `Duty (Joint (Elective A B) C)` contributes
+`Duty (Elective A B)` and `Duty C`. Each can be queried on its own.
+`Duty A` as the sole definition leaves `Duty (Elective A B)` at `U`.
+This is the Ross Shield. Factual satisfaction of a choice and legal
+detachment of its components are different operations.
 
-1. It finds matching rules in the same core-kind, ordered-party, and target
-   jurisdiction bucket. Source jurisdictions may differ.
-2. It considers matching rules from highest to lowest effective priority,
-   taking only rules effective for the queried action (§§9–10).
-3. For a non-joint core action, the highest effective matching affirmative
-   rule yields T, the highest effective matching denial yields F, and no
-   effective match yields U.
-4. For a joint core action, an effective **exact denial** is considered first.
-   If none applies, the core values of the individual joint components are
-   combined with `and_K`. Higher-priority affirmative support for every
-   component can defeat the exact denial, as described in §10.
-5. The resulting core value is converted into the requested relation's Boolean
-   answer using §7.3.
+Normalization runs before severability is checked. Thus
+`Duty (Joint A A)` has the single canonical component `Duty A`, while
+`Duty (Negate (Elective A B))` is a joint duty to refrain from A and B
+and splits if the two terms are distinct. The same normalization applies to
+the action of `Privilege (Joint A B)`, which remains a single legal
+position. Its canonical action may be syntactically compound and still be
+a valid single-component query.
 
-An exact joint denial may remain effective even while the individual component
-queries are true—for example, when one or more affirmative supporting rules
-rank below that denial. Therefore a false joint query is not always the
-Boolean conjunction of the component query answers. Denying a joint core
-position does not automatically deny any particular component.
+## Hohfeldian relations and opposites
 
-A standalone elective action is matched as an action term. A duty over
-`elective(A, B)` is not automatically a duty over A, a duty over B, or a duty
-over some larger elective action. An elective action may, however, occur as a
-single component of a joint action.
+A component is identified by its relation type, canonical action, holder,
+counterparty, and target jurisdiction. Matching a definition requires the
+same component. A rule from another source can support it if the rule's
+conclusion names the same target and parties.
 
-## 12. Validation invariants
+The table describes legal opposition. `H` is the holder, `C` the
+counterparty, and `J` the target in the left column. The opposite action
+is normalized before the evaluator checks its components.
 
-A registered context must satisfy all of the following checks before `query`
-returns a legal answer. Validation applies to the **whole context**, not only
-to the rules apparently relevant to a particular query.
+| Position | Opposing position | Effect on scope |
+| --- | --- | --- |
+| `Duty(A, H, C, J)` | `Duty(Negate A, H, C, J)` | Opposite conduct for the same parties |
+| `Privilege(A, H, C, J)` | `Duty(Negate A, H, C, J)` | The privilege denies the holder's duty to refrain |
+| `Power(A, H, C, J)` | `Immunity(A, C, H, J)` | The immunity holder is the party affected by the opposed power |
+| `Immunity(A, H, C, J)` | `Power(A, C, H, J)` | The power belongs to the immunity holder's counterparty |
 
-### Invariant 1: unique jurisdiction priorities
+The privilege that opposes `Duty(A, H, C, J)` is accordingly
+`Privilege(Negate A, H, C, J)`. Privilege keeps the parties in order.
+Immunity reverses them when identifying the opposed power. The target
+jurisdiction stays fixed in both cases. Powers over A and its dual can
+coexist if both are defined and active, since the direct opposition between
+dual actions applies to duties.
 
-All registered jurisdictions must have distinct `jurisdiction.priority`
-values, even if their rules do not conflict or a jurisdiction has no rules.
-Violation produces:
+These positions require their own definitions. In an empty forum with the
+relevant target registered, `Duty A` and `Privilege (Negate A)` both
+return `U`. If the only defining rule concludes that privilege, the
+privilege can return `T` while the duty still returns `U`. The duty
+returns `D` only if a rule actually triggers for the duty and all its
+triggered support is defeated. This distinguishes express privilege,
+defeat of an existing duty, and legal silence.
+
+## TDNU and Boolean conditions
+
+### Assigning a relation status
+
+| Value | Legal meaning | How the evaluator obtains it |
+| --- | --- | --- |
+| `T` | Active or vested | At least one defining rule triggers and is undefeated for the component |
+| `D` | Defeated or excused | One or more defining rules trigger and every triggered supporter is defeated for the component |
+| `N` | Dormant | There is at least one defining rule and every defining condition is false |
+| `U` | Undefined | No rule defines that canonical component in the forum |
+
+A single relational rule contributes `N` to each component if its
+condition is false. With a true condition it contributes `D` to
+defeated components and `T` to its other components. The evaluator combines
+contributions by taking the first available value in the order
+`T, D, N, U`. An undefeated supporter establishes the position even
+when another rule for it is dormant. Where every triggered supporter loses,
+the position remains `D` even if another defining rule is dormant.
+A `Rel` rule contributes only to the positions it declares.
+Opposition can defeat an existing position and never supplies its defining
+rule.
+
+### Joint prerequisite aggregation
+
+For a severable internal relation prerequisite, the component states are
+combined with `andTDNU`. Read the table by row and column.
+
+| `andTDNU` | T | D | N | U |
+| --- | --- | --- | --- | --- |
+| **T** | T | D | N | U |
+| **D** | D | D | N | U |
+| **N** | N | N | N | U |
+| **U** | U | U | U | U |
+
+The dominance order for conjunction is `U, N, D, T`. An undefined member
+makes the bundle undefined. Once every member is defined, a dormant member
+makes it dormant. With every member triggered, a defeated member makes it
+defeated. Every component must be active for the conjunction to be `T`.
+This operation is distinct from combining several rules that support the
+same component. In a valid `RequireRelation`, the static definition check
+already supplies every component, so the internal fold sees `T`, `D`,
+or `N` for each.
+
+### Conditions
+
+`Always` and `Never` are Boolean constants. `RequireAction` uses the
+Boolean truth of the action at the current tick. `RequireRelation q` is
+true exactly when the canonical relation, or its internal joint
+conjunction, is `T`. As a result, `Not (RequireRelation q)` can be true
+when q is dormant or defeated. A reference to a completely undefined
+position fails validation, including when the reference is under `Not`.
+The Boolean `And`, `Or`, and `Not` combine tests. They differ from
+`andTDNU`, which combines severable legal components.
+
+## Source jurisdictions and precedence
+
+A target jurisdiction can receive definitions from multiple registered
+sources. The strength of a rule comes from its source, regardless of where
+its conclusion is grounded. Effective precedence is the lexicographic
+pair
 
 ```text
-DuplicateJurisdictionPriority(priority)
+(jurisdictionPriority of source, rulePriority)
 ```
 
-Registering another jurisdiction with an existing *ID* replaces the earlier
-one; it does not create a second entry with that ID.
+Both coordinates prefer larger values. A source ranked 20 has precedence
+over one ranked 10 even when their local priorities are 1 and 100
+respectively. Within a source, the higher local priority wins.
 
-### Invariant 2: unique local rule priorities
+A `RuleId` contains the source ID and local priority. Valid contexts have
+unique jurisdiction priorities across the registry and unique local
+priorities inside each jurisdiction. Effective precedence is therefore
+strict between distinct rules. Components severed from **one** joint
+conclusion share that rule's ID and rank. Their shared rank matters for
+[component defeat](#joint-exclusions-and-component-defeat).
 
-Within each source jurisdiction, distinct rules must have distinct
-`rule.priority` values. Different source jurisdictions may use the same
-local rule priority because their jurisdiction priorities are distinct.
-Violation produces:
+## Direct defeat and revival
+
+A rule with a true condition is effective for a component when it survives
+defeat at that component. A directly opposing rule can defeat it if the
+opposing rule is higher-ranked and is itself effective for the relevant
+position. A false condition supplies no effective opposition. A triggered
+rule that is itself defeated supplies no effective opposition either.
+
+For example, take three rules in a single source, all with true conditions
+and the same parties and target.
 
 ```text
-DuplicatePriority(sourceJurisdictionId, priority)
+10   Duty(A)
+20   Duty(Negate A)
+30   Privilege(A)
 ```
 
-Together, invariants 1 and 2 make effective priority pairs unique for
-distinct rules in a valid context. Priority comparison is therefore strict;
-there is no separate conflicting-priority-tie validation pass.
+The privilege at 30 defeats the duty to refrain at 20. The defeated duty
+to refrain can no longer defeat the duty at 10, so the duty to do A revives.
+The snapshot assigns `T` to the duty to do A, `D` to the duty to refrain,
+and `T` to the privilege. This is why a computation must know which
+higher-ranked candidates survive, as well as which ones trigger.
 
-### Invariant 3: registered relation jurisdictions
+Defeat attaches to the component for which the conflict occurs. For
+example, a direct exception to the duty to do B can defeat B inside
+`Duty (Joint A B)` while leaving A effective when its own scope is clear.
+An exclusion directed at an entire joint combination can act on multiple
+components, as described below.
 
-Every target jurisdiction in a rule's conclusion and in every
-`requireRelation` nested in that rule's condition must be registered. The
-rule's source and its target may differ. `query` and `evalElement` also check
-that the jurisdictions they directly reference exist.
+## Joint exclusions and component defeat
 
-Violation produces:
+### What an exclusion opposes
+
+An exact position can oppose an affirmative joint position without
+establishing a separate negative position for each member. There are three
+ways the frontend encounters this.
+
+| Exclusion | Joint position it opposes |
+| --- | --- |
+| `Privilege(Negate (Joint A B))` | Duty to do A and B together |
+| `Duty(Elective (Negate A) (Negate B))` | Duty to do A and B together |
+| `Immunity(Joint A B, H, C, J)` | Power of C over H to do A and B together in J |
+
+For the duty cases, parties and target must match as described above.
+For immunity, the holder and counterparty reverse when matching the
+opposed power. The conflict consists of the exact exclusion plus all
+components of the affirmative joint position. For A and B, effective
+support for the whole conflict would require the exclusion and both
+affirmative components simultaneously. An exclusion over a joint
+competence therefore supplies no definition for a query about immunity
+from either one of the component actions on its own.
+
+### How precedence resolves the conflict
+
+**Defeating the exclusion.** If every excluded affirmative component has
+effective support strictly above the exclusion, those components defeat
+the exclusion. A single higher joint rule can supply them, or separate
+higher rules can supply them. Every qualifying component needs effective
+support.
+
+**Defeating a component.** A higher effective exclusion can defeat a lower
+affirmative component when effective affirmative rules strictly above
+that component supply every other excluded component. The companion rules
+need to outrank the component being considered. They can be on either side
+of the exclusion in the precedence order. With a missing, dormant,
+defeated, or lower-ranked companion, the exclusion cannot defeat that
+component by this mechanism alone.
+
+For example, with all conditions true and the same source and parties,
 
 ```text
-UnknownJurisdiction(jurisdictionId)
+10   Duty(A)
+15   Privilege(Negate (Joint A B))
+20   Duty(B)
 ```
 
-### Invariant 4: acyclic extended rule dependencies
+the privilege at 15 and B at 20 defeat A at 10. The snapshot contains
+`Duty(A) = D`, `Duty(B) = T`, and the exact privilege at `T`.
+Putting the exclusion at 5 makes it `D` because A and B both outrank it.
+Making B's rule dormant leaves A at `T`, B at `N`, and the exclusion
+at `T`, since there is no effective B with which A would complete the
+prohibited combination. An external query for the joint Duty itself
+returns `NonAtomicQuery` in each valid snapshot.
 
-The extended rule dependency graph must be acyclic, including across source
-jurisdictions. Its vertices are rule IDs `(sourceJurisdictionId, rulePriority)`.
-Its edges include all potential relation prerequisites and defeat paths
-specified in §13. The check is conservative: it includes all condition
-branches and can reject a cycle whose particular rules would not all be active
-in the current snapshot. Prerequisite edges deliberately ignore party identity.
+The same mechanism applies to an affirmative duty over the dual. A rule
+`Duty(Elective (Negate A) (Negate B))` at 20 can defeat lower `Duty(B)`
+at 8 when `Duty(A)` at 9 is effective. Here A survives, B is defeated,
+and the duty over the elective remains a single active position.
 
-Violation produces:
+### Components sharing a rule's rank
+
+Suppose a rule at 10 itself declares `Duty (Joint A B)` and an effective
+exclusion at 15 bars doing A and B together. A and B share the rule's
+precedence. The joint rule would complete the excluded combination with
+its tied components, so both components from that rule are defeated.
+A separate supporting rule can still establish A or B. For example, adding
+a lower rule for A alone can give A independent support once the joint
+rule's B is defeated. The exclusion still prevents that collection of
+rules from enforcing the prohibited joint combination.
+
+The evaluator computes defeat against sets of incompatible components.
+For the current rule it first accounts for effective support from
+higher-ranked rules. If the outstanding part of a conflict is a single
+component supplied by the current rule, that component is defeated. It
+then applies tied defeats when the current rule could still fill every
+outstanding member of a conflict together. A conflict that already lost
+a required member through a singleton defeat does not also take down
+the rest of that tie. Components outside the relevant exclusion remain
+eligible for independent evaluation.
+
+## How queries are evaluated
+
+1. The evaluator validates the context and prepares the dependency order.
+   A targeted query then verifies the target jurisdiction, party identifiers,
+   action groundings, and canonical component count.
+2. It evaluates each rule when the rule's potential prerequisites and
+   defeaters have been evaluated. Conditions read observations, deeds
+   emitted earlier in the same pass, and resolved prerequisite relations.
+3. A triggered `Act` adds its deed to the tick's internal action set.
+   A `Rel` contributes a status for each of its canonical components.
+   The evaluator also records which specific rule remains effective at
+   which component, since that evidence is needed for later defeat tests.
+4. Contributions to each component are combined into the legal-state map.
+   `queryAll` returns that map. A successful targeted query reads its
+   one canonical component and uses `U` when there is no entry.
+
+For a joint `RequireRelation`, the evaluator uses the internal TDNU fold
+described above. A rule can therefore depend on a duty whose action is
+`Joint A B`, which requires both component duties to be active. The public
+targeted query accepts one canonical component, and `queryAll` provides
+the full breakdown.
+
+## Validation invariants
+
+Validation is a prerequisite to either query, including when the requested
+relation looks unrelated to the invalid rule. The checker returns its first
+diagnostic in category order from A through E. Checks within a category
+follow their order in the implementation. Direct observation insertion
+checks only the supplied deed. It is possible to record some observations
+before the entire forum is ready to query.
+
+### Category A scope and referential integrity
+
+**`UnknownJurisdiction JurisdictionId`.** Registry keys must agree with the
+`jurisdictionId` on their records. Every target jurisdiction in a relational
+conclusion or `RequireRelation` must exist in the registry. Every
+institutional action grounding referenced by a rule, a nested action
+condition, a relation action, or an observation must also exist there.
+An action's grounding of `world` uses the physical domain, so that
+grounding bypasses the registry lookup. A relation's target field still
+requires a registered jurisdiction. The same scope check applies to a
+targeted query following whole-context validation. An arbitrary actor name
+can identify a free agent, so the actor field alone does not require a
+registry entry.
+
+**`NonConcreteRelationParty JuralRelation`.** The reserved identifier
+`Anyone` cannot stand for the holder or counterparty of a conclusion,
+prerequisite, or query target. The corresponding action can still use
+`Anyone` to describe who may perform the conduct.
+
+**`MissingObservations [Action]`.** Every atom in every `RequireAction`
+needs a fact source. Named actors use the exact atom; `anyone` requires
+a feed for the same deed name and grounding, followed by concrete actor
+matching during evaluation. The diagnostic lists the missing atoms in
+deterministic order, with duplicates removed. Both an explicit false
+entry and a potential internal producer count toward coverage. Mentioning
+an action only in a legal position requires no external sample.
+
+**`RequiringUndefinedRelation RuleId JuralRelation`.** A
+`RequireRelation q` needs at least one potential defining rule for each
+canonical component of q. Matching includes the type, action, ordered
+parties, and target. An opposing relation, a rule for another holder,
+or evidence for just part of a joint prerequisite is insufficient.
+Dormant and defeatable rules still count as potential definitions. This
+prevents a prerequisite from referring to a component that is structurally
+`U`. An ad hoc query over an undefined position remains legal and returns
+`Right U` as long as the target itself is well formed.
+
+### Category B observation boundary
+
+**`NonAtomicObservation Action`.** An observation key must be a literal
+`Atom`. Compound observations are rejected before their possible Boolean
+value is considered. For example, `Negate A` is evaluated from A's fact,
+so a caller observes A true or false.
+
+**`NonConcreteObservation Action`.** Even a literal atom must have a
+concrete factual actor. `Atom name anyone grounding` is a pattern and
+cannot be recorded as an observation. An atom attributed to `world` can
+record a natural event.
+
+**`ContentiousObservation RuleId Action`.** An external observation cannot
+give a value to an exact atom with an institutional producer in the same
+forum. The diagnostic identifies a producing rule and the contested action.
+The check is independent of the observation value and the producer's
+current condition. Distinct actors or groundings give distinct atoms, so
+an external observation for one can coexist with internal production of
+another. The wildcard fact matcher can read several concrete facts from
+both sources.
+
+### Category C preemption and graph structure
+
+**`DuplicateJurisdictionPriority Priority`.** Every registered
+jurisdiction occupies a distinct position in the forum hierarchy, even
+when it contributes no rules or conflicts with no other jurisdiction.
+Inserting a value at an existing registry key replaces that entry in the
+map, which is different from two registered IDs sharing a rank.
+
+**`DuplicateRulePriority JurisdictionId Priority`.** Distinct rules inside
+a source require distinct local priorities. Rules in different sources can
+reuse a local number, since their source jurisdictions have different
+ranks. Together these two priority invariants give deterministic
+lexicographic preemption.
+
+**`CyclicDependencies [RuleId]`.** The extended graph of factual
+prerequisites, legal prerequisites, and potential defeat must be acyclic.
+Validation checks self-dependencies and longer cycles. The diagnostic
+contains the sorted IDs that belong to cyclic components. A downstream
+rule waiting for a cycle appears in the list only if it also participates
+in a cycle.
+
+### Category D normative and action integrity
+
+**`InconsistentDuties RuleId`.** A single duty conclusion cannot itself
+supply an action and its jural dual. The check uses the normalized
+components, so it also detects a single rule concluding
+`Duty (Joint (Joint A B) (Elective (Negate A) (Negate B)))`. In that example
+the rule would supply both A and B, plus a duty over their joint dual.
+An inactive condition does not excuse an internally contradictory
+conclusion. Conflicts between different rules proceed to precedence and
+component defeat, including when both conditions are true.
+
+**`NonAtomicInstitutionalAction RuleId Action`.** An `Act` conclusion
+must be a literal atom. Even equivalent compound spellings such as
+`Joint A A` are invalid emissions. Institutional deeds enter the factual
+state as discrete actions. Compound factual conditions can then read
+those atoms.
+
+### Category E institutional authority
+
+**`UnauthorizedInstitutionalAction RuleId Action`.** The following tests
+apply to an atomic `Act`.
+
+1. Its actor must identify a concrete agent. `Anyone` and `World` are
+   forbidden institutional actors.
+2. Its grounding must be institutional. Grounding in `World` would
+   purport to create a physical fact directly.
+3. If its actor names a registered jurisdiction, that jurisdiction's
+   priority must be at most the source's priority. The source may act through
+   itself or a subordinate, or attribute the deed to an identified free
+   agent.
+4. Its registered grounding must be the source or a subordinate. A source
+   cannot alter the internal institutional state of a superior
+   jurisdiction.
+
+These tests use jurisdiction priority, not a rule's local priority.
+They regulate autonomous `Act` conclusions. A `Rel` conclusion can
+declare a legal position in a different registered target and compete
+there using its source's precedence.
+
+### Targeted query shape
+
+**`NonAtomicQuery JuralRelation`.** After the context and the target's
+scope validate, the targeted query requires exactly one canonical component.
+A genuine joint Duty or Power has several components and raises this
+diagnostic. An elective Duty, a joint Privilege or Immunity, or a duplicate
+joint action that normalizes to one component is a valid query target.
+The error carries the relation the caller supplied.
+
+## Dependency graph and evaluation order
+
+### Edges
+
+Each vertex is a `RuleId` in the registered forum. The graph contains
+potential dependencies discovered from the rules' syntax and precedence.
+In the descriptions below, an arrow goes from a prerequisite rule to the
+rule that needs it.
+
+| Edge source | When a rule depends on it |
+| --- | --- |
+| Institutional action producer | A `RequireAction` input matches a concrete deed the producer can emit. The evaluator includes every matching producer, including any matched by a wildcard actor. |
+| Relation producer | A `RequireRelation` can read a component that the producer defines. Matching includes relation type, canonical action, ordered parties, and target jurisdiction. Joint prerequisites include producers for each component. |
+| Potential defeater or companion | A higher-ranked rule can supply an opposing position or another position needed to complete the same conflict. An exact joint exclusion can depend on higher supporters of all the excluded components. |
+
+An external fact has no rule vertex. Repeated references to the same
+producer are deduplicated. The graph includes every branch of every
+condition and uses potential producers even when their conditions happen
+to be false in the given snapshot.
+
+Defeat dependencies use the same incompatible sets as runtime defeat.
+For each current rule, the planner retains a candidate conflict only if
+some higher producer could fill each position outside that rule's own
+declared components. The graph then includes those higher producers
+whose effectiveness might decide the conflict. This also includes
+potential companion rules needed to decide whether a higher exclusion
+defeats a particular component. Any observed truth or dormancy relevant to
+the conflict is applied at evaluation time.
+
+### Sorting and cycle diagnostics
+
+Kahn's algorithm starts with the rules that have no prerequisites. It
+takes the next ready rule in `RuleId` order, removes that rule from its
+dependents' incoming edges, and releases each dependent once its
+prerequisites are exhausted. Among independent rules the order is
+deterministic. Effective precedence enters through the defeat dependencies
+and the candidate-support test. A higher rule can read a fact emitted by
+a lower rule as long as the extended graph permits it.
+
+If work remains and no rule is ready, the evaluator extracts the actual
+cyclic strongly connected components of the remaining graph. For example,
 
 ```text
-CyclicDependencies(ruleIds)
+Rule 1   RequireRelation(Duty A)  =>  Act(notice)
+Rule 2   RequireAction(notice)   =>  Rel(Duty A)
+Rule 3   RequireRelation(Duty A)  =>  Rel(Power B)
+
+Edges   1 → 2, 2 → 1, 2 → 3
+Cycle   1 and 2
 ```
 
-The reported IDs are members of a cyclic strongly connected component; they
-are not promised to be an ordered cycle trace.
+Rule 3 depends on the cycle and does not take part in it. The diagnostic
+lists rules 1 and 2 with their source IDs. Defeat can create a cycle even
+without an `Act`: suppose a lower rule defines `Duty A`, and a higher
+rule concludes `Duty (Negate A)` on condition that `Duty A` is active.
+The lower rule must wait for its higher potential defeater, which in turn
+must wait for the lower rule's result. The forum is therefore rejected
+before snapshot evaluation.
 
-### Invariant 5: observations for required atomic actions
+## Indexes and operational limits
 
-Every atomic action appearing in a registered rule's `requireAction` must
-have an explicit Boolean observation, including atoms in compound actions and
-inactive condition branches. The same requirement applies to a standalone
-condition passed to `evalElement`. Conclusions, relation prerequisites, and
-queries do not themselves impose observation requirements. Violation produces:
+The planner indexes action producers by exact atom and relation producers
+by canonical component. For wildcard fact inputs it groups available facts
+by deed name and grounding. This limits the actor test to that group. An
+incompatibility index maps each canonical relation component to the
+conflict sets it can participate in. Planning then tests the relevant
+higher-ranked producers of the positions in those sets.
 
-```text
-MissingObservations(atomicActions)
-```
+During evaluation the engine records the best TDNU value per canonical
+component, the set of deeds emitted so far, and the set of effective
+`(RuleId, JuralRelation)` pairs. Relation statuses answer condition
+lookups. The rule-specific set preserves the precedence evidence used
+by component defeat. For example, a component that is `T` only because
+of a weaker rule cannot act as the higher-ranked companion of a
+stronger one.
 
-Only an atom can be observed. An attempt to observe another `Action`
-constructor produces `NonAtomicObservation(action)` from `observe`; this is
-an `ObservationError`, not a `ValidationError`.
+Each public query validates and evaluates its supplied context.
+`queryAll` is the entry point for retrieving every defined component in a
+single evaluation. The result is a finite map and clients can use ordinary
+map operations when they already have canonical keys. Work depends on the
+size of the rules, the normalized actions, the relevant wildcard buckets,
+and the number of candidate supporters and dependency edges. A densely
+connected conflict set or a large shared deed bucket can involve many
+candidates. The notation here describes Haskell values constructed with
+the public constructors.
 
-### Invariant 6: no simultaneous opposite duties
+## Running the frontend
 
-For the same acting party, affected party, and target jurisdiction, the
-frontend checks that a duty for an action and a duty for its dual are not both
-established. The notation `Duty(α, A, B, J)` below abbreviates a
-`JuralRelation` record with those fields:
-
-```text
-NOT (query(Duty(α, A, B, J)) = true
-     AND query(Duty(negate(α), A, B, J)) = true)
-```
-
-If opposite duties remain after priority and defeat resolution, validation
-returns:
-
-```text
-InconsistentDuties(duty, oppositeDuty)
-```
-
-To make the check finite, the implementation examines duty actions covered
-by affirmative conduct rules and their duals, including joint positions that
-can arise from their components. A joint rule's components have the same
-priority; if an opposing exclusion is effective but no strictly higher-ranked
-sibling support resolves the conflict, the context can still be inconsistent.
-This invariant is a **duty** consistency check. It does not prohibit powers
-for an action and its dual merely because they are dual.
-
-### Validation order and errors
-
-`validate` checks jurisdiction priority uniqueness, local priority uniqueness,
-rule relation-jurisdiction references, dependency acyclicity, required
-observations, and then duty consistency, in that order. It reports an error
-rather than returning all errors at once. `query` runs this validation before
-checking its own target jurisdiction and returning a Boolean answer;
-`evalElement` validates first and then checks the references and observations
-in the supplied standalone condition.
-
-## 13. Dependency graph mechanism
-
-The graph is used to reject rule dependencies that could make evaluation
-circular. It is built from the registered rules and potential relationships,
-not only from the rules that happen to be effective in the current snapshot.
-For a dependent rule, the graph can include edges to:
-
-1. **Relation prerequisites.** Rules that can contribute to a
-   `requireRelation` in any branch of its condition. Matching checks the
-   normalized core kind, target jurisdiction, and the queried action or joint
-   component, but deliberately ignores the parties. This is a conservative
-   structural check, not the party-sensitive query result.
-2. **Direct defeaters.** Higher-precedence rules in the same core kind,
-   ordered-party, and target-jurisdiction scope that can directly conflict
-   with the dependent rule.
-3. **Potential defeaters of a joint exclusion.** Higher-precedence affirmative
-   component rules, when the available higher-precedence rules can potentially
-   cover every component of that exclusion.
-4. **Potential component-defeat paths.** A higher-precedence joint exclusion
-   and the potential higher-precedence supporting rules for every other
-   component, when those supporters can structurally be supplied. This covers
-   the dependencies needed by the component-defeat mechanism in §10.
-
-Rule conditions and the current observations determine effectiveness at
-runtime, but they are not used to prune the structural graph. Strongly
-connected component detection rejects both self-dependencies and longer
-cycles. Because prerequisite matching ignores parties and all branches are
-included, graph validation can reject a context even if a particular snapshot
-would not traverse every potential edge.
-
-## 14. Indexes and operational limits
-
-The frontend builds two indexes for a validation or query:
-
-* A party bucket keyed by core relation kind, acting party, affected party,
-  and target jurisdiction, for conflict, defeat, and relation matching.
-* A prerequisite index keyed by core relation kind, target jurisdiction, and
-  covered normalized action. It intentionally omits parties, consistent with
-  invariant 4.
-
-The indexes avoid comparisons across unrelated rules and are reused during a
-query. A large shared bucket can still require many comparisons, and grouped
-component defeat and the separate consistency check can require additional
-work. There is no fixed (O(N^2)) bound stated here for the complete current
-evaluator.
-
-The notation in this document is the public-facing specification; the current
-frontend provides the corresponding Haskell data constructors and functions.
-It does not include a parser for the notation in the examples.
-
-## 15. Example: sale of goods
-
-The sale contract provides for delivery, inspection after delivery, a power to reject following inspection, and payment after delivery and acceptance.
-
-```text
-seller : Agent
-buyer  : Agent
-
-delivery   = atom("deliver-goods", Some(seller))
-inspection = atom("inspect-goods", Some(buyer))
-acceptance = atom("accept-goods", Some(buyer))
-rejection  = atom("reject-goods", Some(buyer))
-payment    = atom("pay-price", Some(buyer))
-```
-
-The contract is represented by the following jurisdiction:
-
-```text
-saleContract = Jurisdiction {
-  id       = "sale-contract",
-  priority = 1,
-
-  rules = {
-
-    -- The seller owes delivery to the buyer.
-
-    Rule {
-      priority  = 10,
-      condition = Always,
-
-      conclusion = JuralRelation {
-        type         = Duty,
-        action       = delivery,
-        holder       = seller,
-        counterparty = buyer,
-        jurisdiction = "sale-contract"
-      }
-    },
-
-    -- Once delivery has occurred, the buyer may inspect.
-
-    Rule {
-      priority  = 20,
-      condition = requireAction(delivery),
-
-      conclusion = JuralRelation {
-        type         = Privilege,
-        action       = inspection,
-        holder       = buyer,
-        counterparty = seller,
-        jurisdiction = "sale-contract"
-      }
-    },
-
-    -- Once delivery and inspection have occurred,
-    -- the buyer has the power to reject.
-
-    Rule {
-      priority = 30,
-
-      condition = and_K(
-        requireAction(delivery),
-        requireAction(inspection)
-      ),
-
-      conclusion = JuralRelation {
-        type         = Power,
-        action       = rejection,
-        holder       = buyer,
-        counterparty = seller,
-        jurisdiction = "sale-contract"
-      }
-    },
-
-    -- Once delivery and acceptance have occurred,
-    -- the buyer owes payment to the seller.
-
-    Rule {
-      priority = 40,
-
-      condition = and_K(
-        requireAction(delivery),
-        requireAction(acceptance)
-      ),
-
-      conclusion = JuralRelation {
-        type         = Duty,
-        action       = payment,
-        holder       = buyer,
-        counterparty = seller,
-        jurisdiction = "sale-contract"
-      }
-    }
-  }
-}
-```
-
-Register `saleContract` in the context. At runtime, the application supplies the factual observations:
-
-```text
-observe(delivery, true)
-observe(inspection, true)
-observe(acceptance, false)
-observe(rejection, false)
-observe(payment, false)
-```
-
-The rejection and payment observations are allowed but not required here: neither atom appears inside a `requireAction` condition.
-
-The buyer’s rejection power can then be queried:
-
-```text
-query(JuralRelation {
-  type         = Power,
-  action       = rejection,
-  holder       = buyer,
-  counterparty = seller,
-  jurisdiction = "sale-contract"
-})
-```
-
-```text
-Result: true
-```
-
-Delivery and inspection have both occurred, so the rejection-power rule applies.
-Payment is not established as owed in this snapshot because acceptance was
-observed as false.
-
-## 16. Running the Haskell frontend
-
-From the repository root, with GHC installed:
+From the repository root with GHC installed, run
 
 ```sh
-runghc -ifrontend/src frontend/example/Main.hs
 runghc -ifrontend/src frontend/test/Main.hs
 ```
 
-With Cabal, run `cabal run sale-example` and `cabal test` from `frontend`. The
-example supplies only the three observations used by `requireAction` and
-prints true for the delivery duty, inspection privilege, and rejection power,
-and false for the payment duty. See [the implementation](src/HKM3.hs), [the
-executable example](example/Main.hs), and [the regression tests](test/Main.hs).
+With Cabal, run `cabal test frontend-tests` from `frontend`. The frontend
+regression suite covers the observation boundary, wildcard matching,
+normalization, exact privileges and immunities, defeat and revival,
+joint-rule ties, the query boundary, institutional authority, and both
+prerequisite and defeat cycles. [Frontend regressions](test/Main.hs)
+
+The frontend modules define the public data, invariant checker, and evaluator.
+[Syntax](src/HMC/Syntax.hs) · [Invariants](src/HMC/Invariants.hs) ·
+[Query](src/HMC/Query.hs)
+
+The Lean directory translates the current TDNU frontend and documents its
+proofs and cross-language verification scope. The conformance runner
+compares the two current implementations. [Lean model](../proof/README.md)
